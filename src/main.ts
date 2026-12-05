@@ -25,13 +25,32 @@ type MdDialogElement = HTMLElement & {
   close: () => void;
 };
 
+let menuKeydownHandler: ((event: KeyboardEvent) => void) | null = null;
+
 function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIController): void {
   const config = state.config;
+  const isInitialized = Boolean(config?.initialized);
+  const isSecondaryView = isInitialized && state.activeTab !== 'pos';
   const isDark =
     config?.colorMode === 'dark' || document.documentElement.dataset.colorMode === 'dark';
 
-  headerEl.innerHTML = `
-    <div class="mx-auto flex h-14 max-w-2xl items-center justify-between gap-2 px-3">
+  const secondaryTitle = state.activeTab === 'report' ? 'Fechamento' : 'Gestão';
+
+  const leftContent = isSecondaryView
+    ? `
+      <div class="flex min-w-0 items-center gap-1">
+        <md-icon-button id="header-back-btn" aria-label="Voltar ao caixa">
+          <span class="material-symbols-outlined">arrow_back</span>
+        </md-icon-button>
+        <div class="min-w-0">
+          <p class="truncate text-sm font-bold leading-tight text-on-surface">${secondaryTitle}</p>
+          <p class="truncate text-[11px] leading-tight text-on-surface-variant">
+            ${escapeHtml(config?.eventName ?? '')}
+          </p>
+        </div>
+      </div>
+    `
+    : `
       <div class="flex min-w-0 items-center gap-2.5">
         ${
           config?.logoDataUrl
@@ -42,17 +61,86 @@ function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIContr
         }
         <div class="min-w-0">
           <p class="truncate text-sm font-bold leading-tight text-on-surface">
-            ${escapeHtml(config?.initialized ? config.eventName : 'Caixa da Cantina')}
+            ${escapeHtml(isInitialized && config ? config.eventName : 'Caixa da Cantina')}
           </p>
           <p class="truncate text-[11px] leading-tight text-on-surface-variant">
-            ${escapeHtml(config?.initialized ? config.organizationName : 'PDV Offline-First')}
+            ${escapeHtml(isInitialized && config ? config.organizationName : 'PDV Offline-First')}
           </p>
         </div>
       </div>
+    `;
 
-      <div class="flex shrink-0 items-center gap-1">
+  const navItems: Array<{ id: AppTab; label: string; icon: string; badge?: number }> = [
+    { id: 'pos', label: 'Caixa', icon: 'point_of_sale' },
+    {
+      id: 'report',
+      label: 'Fechamento',
+      icon: 'assessment',
+      badge: state.sales.length > 0 ? state.sales.length : undefined,
+    },
+    { id: 'admin', label: 'Gestão', icon: 'tune' },
+  ];
+
+  const menuHtml = isInitialized
+    ? `
+      <div class="relative">
+        <md-icon-button
+          id="header-menu-toggle"
+          aria-label="Abrir menu"
+          aria-haspopup="menu"
+          aria-expanded="false"
+        >
+          <span class="material-symbols-outlined text-[22px]">more_vert</span>
+        </md-icon-button>
+
+        <div id="header-menu-backdrop" class="fixed inset-0 z-40 hidden"></div>
+
+        <div
+          id="header-nav-menu"
+          role="menu"
+          class="absolute right-0 top-12 z-50 hidden w-56 rounded-2xl border border-outline-variant/70 bg-surface-container-high p-1.5 shadow-xl"
+        >
+          ${navItems
+            .map((item) => {
+              const active = state.activeTab === item.id;
+              return `
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-menu-tab="${item.id}"
+                  class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
+                    active
+                      ? 'bg-primary-container text-on-primary-container'
+                      : 'text-on-surface hover:bg-surface-container-highest'
+                  }"
+                >
+                  <span class="flex items-center gap-2.5">
+                    <span class="material-symbols-outlined text-[20px]">${item.icon}</span>
+                    <span>${item.label}</span>
+                  </span>
+                  ${
+                    item.badge !== undefined
+                      ? `<span class="rounded-full bg-secondary-container px-2 py-0.5 text-[11px] font-bold text-on-secondary-container">
+                          ${item.badge}
+                        </span>`
+                      : ''
+                  }
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `
+    : '';
+
+  headerEl.innerHTML = `
+    <div class="mx-auto flex h-14 max-w-2xl items-center justify-between gap-2 px-3">
+      ${leftContent}
+
+      <div class="flex shrink-0 items-center gap-0.5">
         <span
-          class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+          class="mr-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
             state.isOnline
               ? 'bg-primary-container/60 text-on-primary-container'
               : 'bg-error-container text-on-error-container'
@@ -68,13 +156,65 @@ function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIContr
             ${isDark ? 'light_mode' : 'dark_mode'}
           </span>
         </md-icon-button>
+
+        ${menuHtml}
       </div>
     </div>
   `;
 
+  headerEl.querySelector<HTMLElement>('#header-back-btn')?.addEventListener('click', () => {
+    controller.setActiveTab('pos');
+  });
+
   headerEl.querySelector<HTMLElement>('#header-theme-toggle')?.addEventListener('click', () => {
     void controller.toggleColorMode();
   });
+
+  if (menuKeydownHandler) {
+    window.removeEventListener('keydown', menuKeydownHandler);
+    menuKeydownHandler = null;
+  }
+
+  const menuToggle = headerEl.querySelector<HTMLElement>('#header-menu-toggle');
+  const menuEl = headerEl.querySelector<HTMLElement>('#header-nav-menu');
+  const backdropEl = headerEl.querySelector<HTMLElement>('#header-menu-backdrop');
+
+  if (menuToggle && menuEl && backdropEl) {
+    const closeMenu = (): void => {
+      menuEl.classList.add('hidden');
+      backdropEl.classList.add('hidden');
+      menuToggle.setAttribute('aria-expanded', 'false');
+    };
+
+    const toggleMenu = (): void => {
+      const willOpen = menuEl.classList.contains('hidden');
+      menuEl.classList.toggle('hidden', !willOpen);
+      backdropEl.classList.toggle('hidden', !willOpen);
+      menuToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    };
+
+    menuToggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      toggleMenu();
+    });
+
+    backdropEl.addEventListener('click', closeMenu);
+
+    menuEl.querySelectorAll<HTMLButtonElement>('[data-menu-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.menuTab as AppTab;
+        closeMenu();
+        controller.setActiveTab(tab);
+      });
+    });
+
+    menuKeydownHandler = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !menuEl.classList.contains('hidden')) {
+        closeMenu();
+      }
+    };
+    window.addEventListener('keydown', menuKeydownHandler);
+  }
 }
 
 function renderBanners(bannersEl: HTMLElement, state: UIState, controller: UIController): void {
@@ -101,54 +241,6 @@ function renderBanners(bannersEl: HTMLElement, state: UIState, controller: UICon
   bannersEl.innerHTML = parts.length > 0 ? `<div class="space-y-2 pb-3">${parts.join('')}</div>` : '';
   bannersEl.querySelector<HTMLElement>('#sw-update-btn')?.addEventListener('click', () => {
     void controller.applySwUpdate();
-  });
-}
-
-function renderBottomNav(navEl: HTMLElement, state: UIState, controller: UIController): void {
-  if (!state.config?.initialized) {
-    navEl.innerHTML = '';
-    navEl.classList.add('hidden');
-    return;
-  }
-
-  navEl.classList.remove('hidden');
-  const tabs: Array<{ id: AppTab; label: string; icon: string }> = [
-    { id: 'pos', label: 'Caixa', icon: 'point_of_sale' },
-    { id: 'report', label: 'Fechamento', icon: 'assessment' },
-    { id: 'admin', label: 'Gestão', icon: 'tune' },
-  ];
-
-  const buttons = tabs
-    .map((tab) => {
-      const active = state.activeTab === tab.id;
-      return `
-        <button
-          type="button"
-          data-nav-tab="${tab.id}"
-          class="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 transition-colors ${
-            active ? 'text-primary' : 'text-on-surface-variant'
-          }"
-        >
-          <span
-            class="flex h-7 w-14 items-center justify-center rounded-full transition-colors ${
-              active ? 'bg-primary-container text-on-primary-container' : ''
-            }"
-          >
-            <span class="material-symbols-outlined text-[20px]">${tab.icon}</span>
-          </span>
-          <span class="text-[11px] font-semibold">${tab.label}</span>
-        </button>
-      `;
-    })
-    .join('');
-
-  navEl.innerHTML = `<div class="mx-auto flex h-16 max-w-2xl items-center">${buttons}</div>`;
-
-  navEl.querySelectorAll<HTMLButtonElement>('[data-nav-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.navTab as AppTab;
-      controller.setActiveTab(tab);
-    });
   });
 }
 
@@ -230,15 +322,10 @@ function bootstrap(): void {
         class="sticky top-0 z-30 border-b border-outline-variant/50 bg-surface/95 backdrop-blur-md"
       ></header>
 
-      <main class="mx-auto w-full max-w-2xl flex-1 px-3 pt-3 pb-24">
+      <main class="mx-auto w-full max-w-2xl flex-1 px-3 pt-3 pb-6">
         <div id="app-banners"></div>
         <div id="app-main"></div>
       </main>
-
-      <nav
-        id="app-nav"
-        class="pb-safe fixed bottom-0 left-0 right-0 z-30 hidden border-t border-outline-variant/60 bg-surface-container/95 backdrop-blur-md"
-      ></nav>
 
       <div
         id="app-toast"
@@ -252,7 +339,6 @@ function bootstrap(): void {
   const headerEl = root.querySelector<HTMLElement>('#app-header')!;
   const bannersEl = root.querySelector<HTMLElement>('#app-banners')!;
   const mainEl = root.querySelector<HTMLElement>('#app-main')!;
-  const navEl = root.querySelector<HTMLElement>('#app-nav')!;
   const toastEl = root.querySelector<HTMLElement>('#app-toast')!;
   const paymentDialogEl = root.querySelector<HTMLElement>('#app-payment-dialog')!;
   const importDialogEl = root.querySelector<HTMLElement>('#app-import-dialog')!;
@@ -291,7 +377,9 @@ function bootstrap(): void {
     if (
       !prevState ||
       prevState.config !== state.config ||
-      prevState.isOnline !== state.isOnline
+      prevState.isOnline !== state.isOnline ||
+      prevState.activeTab !== state.activeTab ||
+      prevState.sales.length !== state.sales.length
     ) {
       renderHeader(headerEl, state, controller);
     }
@@ -302,14 +390,6 @@ function bootstrap(): void {
       prevState.updateAvailable !== state.updateAvailable
     ) {
       renderBanners(bannersEl, state, controller);
-    }
-
-    if (
-      !prevState ||
-      prevState.activeTab !== state.activeTab ||
-      prevState.config?.initialized !== state.config?.initialized
-    ) {
-      renderBottomNav(navEl, state, controller);
     }
 
     if (!prevState || prevState.toast !== state.toast) {

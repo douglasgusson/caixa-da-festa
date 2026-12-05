@@ -4,7 +4,7 @@ Aplicação web progressiva (**PWA**) **local-first** e **offline-first**, proje
 
 ## Principais Funcionalidades
 
-- **Operação Mobile com Uma Mão (Zona do Polegar):** filtros de categoria e barra de total/cobrança fixos na base da tela, grade responsiva de produtos com `+1` ao toque (feedback tátil) e botão `-` para ajustes rápidos.
+- **Operação Mobile Focada no Caixa (Zona do Polegar):** o PDV ocupa a tela inteira com filtros de categoria e barra de total/cobrança ancorados diretamente na base da tela, grade responsiva de produtos com `+1` ao toque (feedback tátil), `-` para ajustes e confirmação em 2 toques para limpar o carrinho. Telas secundárias (**Fechamento** e **Gestão**) ficam recolhidas em um menu discreto no topo (`⋮`), com botão direto de retorno ao **Caixa**.
 - **White-Label em Tempo Real:** personalização de nome da instituição, nome do evento, categorias, logo (redimensionada automaticamente para `256×256px` em WebP) e paleta dinâmica **Material Design 3** (Claro & Escuro) com **preview ao vivo** de cor e logo antes de salvar.
 - **Meios de Pagamento Configuráveis:** na aba **Gestão → Evento & Tema**, é possível habilitar ou desabilitar individualmente **Dinheiro**, **Pix**, **Débito**, **Crédito** e **Fiado** (mantendo ao menos 1 meio ativo). Meios desabilitados ficam ocultos na tela de finalização da venda e são sincronizados ao compartilhar o evento.
 - **Checkout com Cálculo de Troco e Fiado:** atalhos rápidos de notas (`Exato`, `R$ 10,00`, `R$ 20,00`, `R$ 50,00`, `R$ 100,00`), cálculo instantâneo de troco ou valor faltante, registro obrigatório do nome do devedor na opção **Fiado** e validação inteira em centavos.

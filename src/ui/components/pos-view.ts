@@ -119,15 +119,15 @@ export function renderPosView(
     .join('');
 
   container.innerHTML = `
-    <div class="flex flex-col pb-40">
+    <div class="flex flex-col pb-36">
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
         ${productCards}
       </div>
     </div>
 
-    <!-- Thumb-zone bottom dock above bottom navigation -->
+    <!-- Thumb-zone bottom dock anchored at bottom of viewport -->
     <div
-      class="fixed bottom-[calc(64px+env(safe-area-inset-bottom,0px))] left-0 right-0 z-20 mx-auto max-w-2xl border-t border-outline-variant/60 bg-surface-container/95 px-3 pt-2 pb-2.5 backdrop-blur-md"
+      class="fixed bottom-0 left-0 right-0 z-20 mx-auto max-w-2xl border-t border-outline-variant/60 bg-surface-container/95 px-3 pt-2 pb-[calc(10px+env(safe-area-inset-bottom,0px))] backdrop-blur-md"
     >
       <div class="no-scrollbar mb-2 flex gap-2 overflow-x-auto pb-0.5">
         ${categoryChips}

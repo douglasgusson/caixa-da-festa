@@ -215,9 +215,9 @@ export interface IStorageRepository {
   - Configura `registerSW` com aviso não-intrusivo quando houver atualização do app, evitando reload automático durante atendimento na fila.
 
 ### 5.3. Interface Mobile Material Design 3 (`src/ui/`)
-- **Zero Layout Shift (CLS) & Zona do Polegar:**
-  - Header compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro e indicador discreto de status Online/Offline.
-  - Barra de navegação inferior fixa com 3 abas: **Caixa**, **Fechamento**, **Gestão** (respeitando `env(safe-area-inset-bottom)`).
+- **Zero Layout Shift (CLS), Foco no Caixa & Zona do Polegar:**
+  - Header compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro, indicador discreto de status Online/Offline e menu compacto (`more_vert`) para acessar **Caixa**, **Fechamento** e **Gestão**, evitando que telas secundárias ocupem espaço permanente durante a venda.
+  - Nas telas secundárias (**Fechamento** e **Gestão**), o header exibe botão direto de retorno (`arrow_back`) para voltar ao **Caixa** em 1 toque.
 - **`onboarding-wizard.ts` (Primeiro Acesso):**
   - Exibido quando `!config?.initialized` e não há importação pendente.
   - Oferece 3 caminhos claros:
