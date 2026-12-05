@@ -1,47 +1,103 @@
-# Caixa da Cantina — PDV Offline-First & White-Label
+# 🧾 Caixa da Cantina
 
-Aplicação web progressiva (**PWA**) **local-first** e **offline-first**, projetada para operar o frente de caixa (PDV) de cantinas em festas paroquiais, quermesses e eventos comunitários diretamente no smartphone em modo retrato.
+### O PDV gratuito, 100% offline e personalizável feito para festas paroquiais, quermesses e eventos comunitários
 
-## Principais Funcionalidades
+> **Sem mensalidade. Sem cadastro. Sem depender de internet ou servidor.**  
+> Transforme qualquer celular ou tablet dos voluntários em um ponto de venda ágil em menos de 1 minuto.
 
-- **Operação Mobile Focada no Caixa (Zona do Polegar):** o PDV ocupa a tela inteira com filtros de categoria e barra de total/cobrança ancorados diretamente na base da tela, grade responsiva de produtos com `+1` ao toque (feedback tátil), `-` para ajustes e confirmação em 2 toques para limpar o carrinho. Telas secundárias (**Vendas**, **Fechamento** e **Gestão**) ficam recolhidas em um menu discreto no topo (`⋮`), com botão direto de retorno ao **Caixa**.
-- **White-Label em Tempo Real:** personalização de nome da instituição, nome do evento, categorias, logo (redimensionada automaticamente para `256×256px` em WebP) e paleta dinâmica **Material Design 3** (Claro & Escuro) com **preview ao vivo** de cor e logo antes de salvar.
-- **Meios de Pagamento Configuráveis:** na aba **Gestão → Geral**, é possível habilitar ou desabilitar individualmente **Dinheiro**, **Pix**, **Débito**, **Crédito** e **Fiado** (mantendo ao menos 1 meio ativo). Meios desabilitados ficam ocultos na tela de finalização da venda e são sincronizados ao compartilhar o evento.
-- **Checkout com Cálculo de Troco e Fiado:** atalhos rápidos de notas (`Exato`, `R$ 10,00`, `R$ 20,00`, `R$ 50,00`, `R$ 100,00`), cálculo instantâneo de troco ou valor faltante, registro obrigatório do nome do devedor na opção **Fiado** e validação inteira em centavos.
-- **Zero Backend & Fallback em RAM:** persistência local no **IndexedDB** (`idb`) com fallback automático para memória RAM caso o navegador restrinja a cota de armazenamento.
-- **Compartilhamento entre Voluntários:** sincronização de identidade, tema, meios de pagamento habilitados e catálogo via link comprimido na URL (`#import=...` com `lz-string`) ou arquivo `.json` (incluindo a logo e compatível com File Handling API / `launchQueue`).
-- **Histórico de Vendas & Estorno:** tela **Vendas** no menu (`⋮`) exibindo todos os pedidos realizados em ordem cronológica com filtro por meio de pagamento e opção **Estornar / Remover** (com confirmação e proteção por PIN, quando configurado) para corrigir lançamentos errados ou devoluções de produtos/fichas.
-- **Fechamento de Caixa & WhatsApp:** resumo de faturamento, quebra por meio de pagamento, ranking de itens vendidos, relação **Fiado — A Receber** por pessoa com botão **Receber** para abater parcialmente ou quitar a dívida (`Dinheiro`, `Pix`, `Débito` ou `Crédito`) antes de fechar o caixa, compartilhamento formatado para WhatsApp e limpeza de vendas protegida por PIN de 4 dígitos.
-- **PWA Offline & Atualização Segura:** Service Worker configurado com `registerType: 'prompt'` para evitar recarregamentos durante o atendimento.
+---
 
-## Stack Tecnológica
+## Por que escolher o Caixa da Cantina para o seu evento?
 
-- **Gerenciador de Pacotes:** `pnpm`
-- **Bundler & Linguagem:** Vite + TypeScript Vanilla (`strict: true`)
-- **Estilização:** Tailwind CSS v4 (`@tailwindcss/vite`, sem `tailwind.config.js` ou `postcss.config.js`)
-- **Design System:** `@material/web` + `@material/material-color-utilities` + Material Symbols Outlined
-- **Persistência & PWA:** `idb`, `lz-string`, `vite-plugin-pwa`
-- **Testes:** `vitest`, `@vitest/coverage-v8`, `fake-indexeddb`, `jsdom`
+Em festas comunitárias, o caixa não pode travar quando o Wi-Fi cai e os voluntários precisam de uma tela simples que qualquer pessoa aprenda a usar em segundos. O **Caixa da Cantina** foi desenhado exatamente para essa realidade:
 
-## Arquitetura
+- ⚡ **Pronto em menos de 1 minuto:** crie sua festa do zero, carregue o evento de exemplo para testar na hora ou importe tudo de outro aparelho com um toque.
+- 📵 **Funciona 100% offline:** depois de aberto a primeira vez, todo o atendimento continua rodando mesmo sem sinal de celular ou internet — todas as vendas ficam salvas com segurança no aparelho.
+- 👍 **Feito para atender rápido com uma mão:** produtos em cards grandes com soma `+1` no toque, botão `-` para correções rápidas, confirmação em 2 toques para evitar limpar o carrinho sem querer e filtros/cobrança posicionados na base da tela.
+- 📱 **Do celular ao tablet na horizontal:** interface responsiva em **Material Design 3** com modo **Claro e Escuro** que se adapta tanto ao smartphone na mão quanto ao tablet no balcão.
+- 🎨 **A cara da sua igreja ou instituição (White-Label):** personalize nome do evento, nome da instituição, logo e paleta de cores completa com **pré-visualização ao vivo antes mesmo de salvar**.
+- 💳 **Meios de pagamento sob medida + Fiado inteligente:** habilite apenas os meios aceitos no evento (**Dinheiro**, **Pix**, **Débito**, **Crédito** e **Fiado**). No dinheiro, o app sugere notas acima do total e calcula o troco na hora.
+- 📒 **Controle completo de Fiado (inclusive parcial):** registre quem ficou devendo na hora da venda e, no fechamento, receba o valor **total ou parcial** (abatendo aos poucos em dinheiro, Pix ou cartão) com histórico detalhado.
+- ↩️ **Histórico de vendas com estorno:** errou um lançamento ou alguém devolveu uma ficha/produto? Acesse a tela de **Vendas**, filtre por pagamento e estorne o pedido com segurança (com proteção opcional por PIN).
+- 📊 **Fechamento pronto para o WhatsApp:** total arrecadado, quebra por forma de pagamento, ranking dos itens mais vendidos e lista de fiados em aberto — pronto para enviar no grupo da organização em 1 toque.
+- 🔗 **Compartilhe entre voluntários sem servidor:** configure um aparelho e envie o catálogo, cores e formas de pagamento para toda a equipe via **link comprimido** (`#import=...`) ou arquivo **`.json`** (com a logo incluída).
 
-O projeto segue separação em camadas inspirada em **Arquitetura Hexagonal (Ports & Adapters)**:
+---
 
-```text
-src/
-├── domain/          # Regras puras em centavos, carrinho, relatórios, validadores e portas
-├── infrastructure/  # IndexedDB + fallback RAM, tema M3, compartilhamento URL/JSON e PWA
-├── ui/              # Views desacopladas (Onboarding, PDV, Pagamento, Fechamento, Gestão) e UIController
-├── main.ts          # Bootstrap da aplicação
-└── style.css        # Tailwind CSS v4 + mapeamento de tokens M3
-```
+## Veja o App em Ação
 
-Para detalhes completos dos contratos e requisitos, consulte [SPEC.md](file:///Users/douglas/Projects/caixa-da-festa/SPEC.md).
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/01-onboarding.png" alt="Tela inicial de onboarding" width="240" />
+      <br />
+      <b>1. Comece em segundos</b>
+      <br />
+      <sub>Crie seu evento, importe de outro aparelho ou teste com 1 toque.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/02-caixa-pdv.png" alt="Frente de caixa PDV no celular" width="240" />
+      <br />
+      <b>2. Caixa ágil na mão</b>
+      <br />
+      <sub>Toque para somar, ajuste com <code>-</code> e cobre na zona do polegar.</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/03-finalizar-venda.png" alt="Modal de finalização com troco automático" width="240" />
+      <br />
+      <b>3. Troco sem conta de cabeça</b>
+      <br />
+      <sub>Atalhos inteligentes de notas acima do total e troco em destaque.</sub>
+    </td>
+  </tr>
+</table>
 
-## Como Executar
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/04-fechamento.png" alt="Tela de fechamento de caixa" width="250" />
+      <br />
+      <b>4. Fechamento transparente</b>
+      <br />
+      <sub>Totais por pagamento, ranking dos mais vendidos, gestão de fiado e resumo para WhatsApp.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/05-gestao-dark.png" alt="Tela de gestão em modo escuro com preview de tema" width="250" />
+      <br />
+      <b>5. Sua identidade e modo escuro</b>
+      <br />
+      <sub>Preview ao vivo de cor e logo, esgotado em 1 toque e controle dos meios de pagamento.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Como funciona na prática (3 passos)
+
+1. **Configure ou importe:** no primeiro acesso, cadastre o nome da paróquia/evento, escolha a cor da festa, suba a logo, ative os meios de pagamento desejados e adicione os produtos — ou abra o link/arquivo `.json` enviado pela coordenação.
+2. **Atenda a fila sem fila:** marque itens com 1 toque, filtre por categoria (`Salgados`, `Bebidas`, `Doces`, `Fichas`...), receba em Dinheiro (com cálculo automático de troco), Pix, Cartão ou Fiado. Se algum item acabar durante a festa, marque como **Esgotado** em 1 toque na aba **Gestão**.
+3. **Feche o caixa com tranquilidade:** confira o histórico em **Vendas** (estornando eventuais erros), dê baixa total ou parcial nos fiados pendentes em **Fechamento** e envie a prestação de contas completa direto para o **WhatsApp** da equipe.
+
+---
+
+## Pensado para o ritmo real da cantina
+
+- **Segurança contra toques acidentais:** limpar o carrinho exige **2 toques de confirmação** (`Limpar?`) antes de apagar os itens escolhidos.
+- **Proteção opcional por PIN:** defina um PIN de 4 dígitos para proteger alterações de catálogo, estornos e o botão de zerar vendas.
+- **Instalável como aplicativo (PWA):** adicione à tela inicial do Android, iOS ou tablet e use em tela cheia, com atualizações controladas para nunca recarregar no meio de uma venda.
+- **Resiliência garantida:** se o navegador estiver em modo anônimo restritivo sem permissão de disco, o caixa continua operando normalmente em memória temporária com aviso discreto.
+
+---
+
+<details>
+<summary><strong>Para Desenvolvedores</strong> — Stack, comandos e arquitetura técnica</summary>
+
+- **Stack:** Vite + TypeScript Vanilla (`strict: true`), Tailwind CSS v4 (`@tailwindcss/vite`), `@material/web`, `@material/material-color-utilities`, `idb` (IndexedDB + fallback RAM), `lz-string`, `vite-plugin-pwa`, Vitest + `@vitest/coverage-v8`.
+- **Arquitetura:** separação em camadas `src/domain/`, `src/infrastructure/` e `src/ui/` (detalhes completos dos contratos e requisitos em [SPEC.md](./SPEC.md)).
 
 ```bash
-# Instalar dependências
+# Instalar dependências (obrigatório usar pnpm)
 pnpm install
 
 # Rodar em desenvolvimento
@@ -50,10 +106,7 @@ pnpm dev
 # Verificar tipagem TypeScript
 pnpm typecheck
 
-# Executar testes unitários
-pnpm test
-
-# Executar testes com cobertura (metas: >= 90% domain, >= 80% infrastructure)
+# Executar testes unitários e cobertura
 pnpm test:coverage
 
 # Gerar build de produção e PWA
@@ -63,6 +116,4 @@ pnpm build
 pnpm preview
 ```
 
-## Integração Contínua (CI)
-
-O workflow [.github/workflows/ci.yml](file:///Users/douglas/Projects/caixa-da-festa/.github/workflows/ci.yml) executa `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test:coverage` e `pnpm build` em cada push na branch `main` e em pull requests.
+</details>
