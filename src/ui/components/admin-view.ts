@@ -453,32 +453,34 @@ export class AdminView {
     }).join('');
 
     body.innerHTML = `
-      <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
-        <md-outlined-text-field
-          id="cfg-org-input"
-          label="Igreja ou Instituição"
-          value="${escapeHtml(config.organizationName)}"
-        ></md-outlined-text-field>
+      <div class="flex w-full flex-col gap-4 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <md-outlined-text-field
+            id="cfg-org-input"
+            label="Igreja ou Instituição"
+            value="${escapeHtml(config.organizationName)}"
+          ></md-outlined-text-field>
 
-        <md-outlined-text-field
-          id="cfg-event-input"
-          label="Nome do Evento"
-          value="${escapeHtml(config.eventName)}"
-        ></md-outlined-text-field>
+          <md-outlined-text-field
+            id="cfg-event-input"
+            label="Nome do Evento"
+            value="${escapeHtml(config.eventName)}"
+          ></md-outlined-text-field>
 
-        <md-outlined-text-field
-          id="cfg-categories-input"
-          label="Categorias (separadas por vírgula)"
-          value="${escapeHtml(config.categories.join(', '))}"
-        ></md-outlined-text-field>
+          <md-outlined-text-field
+            id="cfg-categories-input"
+            label="Categorias (separadas por vírgula)"
+            value="${escapeHtml(config.categories.join(', '))}"
+          ></md-outlined-text-field>
 
-        <md-outlined-text-field
-          id="cfg-pin-input"
-          label="PIN administrativo (4 dígitos, vazio remove)"
-          inputmode="numeric"
-          maxlength="4"
-          value="${escapeHtml(config.adminPin ?? '')}"
-        ></md-outlined-text-field>
+          <md-outlined-text-field
+            id="cfg-pin-input"
+            label="PIN administrativo (4 dígitos, vazio remove)"
+            inputmode="numeric"
+            maxlength="4"
+            value="${escapeHtml(config.adminPin ?? '')}"
+          ></md-outlined-text-field>
+        </div>
 
         <div>
           <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
@@ -562,20 +564,22 @@ export class AdminView {
 
         <p id="cfg-error" class="hidden text-xs font-semibold text-error"></p>
 
-        <md-filled-button id="cfg-save-btn">Salvar Alterações</md-filled-button>
+        <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <md-filled-button id="cfg-save-btn">Salvar Alterações</md-filled-button>
 
-        ${state.canInstallPwa
-        ? `<md-filled-tonal-button id="cfg-install-pwa-btn">
-                <span slot="icon" class="material-symbols-outlined text-[18px]">install_mobile</span>
-                Instalar App no Aparelho
-              </md-filled-tonal-button>`
-        : ''
-      }
+          ${state.canInstallPwa
+          ? `<md-filled-tonal-button id="cfg-install-pwa-btn">
+                  <span slot="icon" class="material-symbols-outlined text-[18px]">install_mobile</span>
+                  Instalar App no Aparelho
+                </md-filled-tonal-button>`
+          : ''
+        }
 
-        <md-text-button id="cfg-reset-all-btn">
-          <span slot="icon" class="material-symbols-outlined text-[18px] text-error">warning</span>
-          <span class="text-error">Apagar Todos os Dados</span>
-        </md-text-button>
+          <md-text-button id="cfg-reset-all-btn">
+            <span slot="icon" class="material-symbols-outlined text-[18px] text-error">warning</span>
+            <span class="text-error">Apagar Todos os Dados</span>
+          </md-text-button>
+        </div>
       </div>
     `;
 
