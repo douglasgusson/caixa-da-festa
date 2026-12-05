@@ -15,11 +15,13 @@ export function renderPosView(
   state: UIState,
   controller: UIController,
   onOpenPayment: () => void,
+  onOpenCashSession: () => void,
 ): void {
   if (clearConfirmTimer !== undefined) {
     window.clearTimeout(clearConfirmTimer);
     clearConfirmTimer = undefined;
   }
+  const activeSession = controller.getActiveSession();
   const categories = [ALL_CATEGORY, ...(state.config?.categories ?? [])];
   const activeCategory = categories.includes(state.selectedCategory)
     ? state.selectedCategory
@@ -118,8 +120,28 @@ export function renderPosView(
     })
     .join('');
 
+  const closedBannerHtml = !activeSession
+    ? `
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-outline-variant/60 bg-surface-container-low px-3.5 py-2.5">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="material-symbols-outlined shrink-0 text-[22px] text-primary">lock</span>
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-on-surface">Caixa fechado</p>
+            <p class="text-[11px] text-on-surface-variant">
+              Defina o saldo inicial em dinheiro para começar a registrar vendas.
+            </p>
+          </div>
+        </div>
+        <md-filled-tonal-button id="pos-open-cash-btn" class="shrink-0">
+          Abrir Caixa
+        </md-filled-tonal-button>
+      </div>
+    `
+    : '';
+
   container.innerHTML = `
     <div class="flex flex-col pb-36">
+      ${closedBannerHtml}
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         ${productCards}
       </div>
@@ -233,8 +255,16 @@ export function renderPosView(
     });
   }
 
+  container.querySelector<HTMLElement>('#pos-open-cash-btn')?.addEventListener('click', () => {
+    onOpenCashSession();
+  });
+
   container.querySelector<HTMLElement>('#pos-checkout-btn')?.addEventListener('click', () => {
     if (totalItems > 0) {
+      if (!controller.getActiveSession()) {
+        onOpenCashSession();
+        return;
+      }
       onOpenPayment();
     }
   });

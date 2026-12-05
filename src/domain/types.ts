@@ -40,6 +40,7 @@ export interface FiadoPaymentRecord {
   amountCents: number;
   amountPaidCents?: number;
   changeCents?: number;
+  sessionId?: string;
 }
 
 export interface Sale {
@@ -52,6 +53,29 @@ export interface Sale {
   changeCents?: number;
   debtorName?: string;
   fiadoPayments?: FiadoPaymentRecord[];
+  sessionId?: string;
+}
+
+export type CashSessionStatus = 'open' | 'closed';
+
+export interface CashSessionClosingData {
+  closedAt: number;
+  expectedCashCents: number;
+  countedCashCents: number;
+  cashDifferenceCents: number;
+  closingNotes?: string;
+  priorFiadoReceipts: Record<SettledPaymentMethod, number>;
+  summary: SaleSummaryReport;
+}
+
+export interface CashRegisterSession {
+  id: string;
+  status: CashSessionStatus;
+  openedAt: number;
+  openingCashCents: number;
+  label?: string;
+  operatorName?: string;
+  closing?: CashSessionClosingData;
 }
 
 export interface SharePayload {

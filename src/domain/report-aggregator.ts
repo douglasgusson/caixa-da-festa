@@ -37,6 +37,7 @@ export function settleFiadoSales(
   amountPaidCents?: number,
   amountToSettleCents?: number,
   settledAt: number = Date.now(),
+  settlementSessionId?: string,
 ): Sale[] {
   const targetIdSet = new Set(saleIds);
   const targets = sales
@@ -80,8 +81,10 @@ export function settleFiadoSales(
     const isLast = index === allocations.length - 1;
     const cashChange = paymentMethod === 'cash' && isLast ? (changeInfo?.changeCents ?? 0) : 0;
     const hadPriorPayments = Boolean(sale.fiadoPayments && sale.fiadoPayments.length > 0);
+    const sameSession =
+      settlementSessionId === undefined || sale.sessionId === settlementSessionId;
 
-    if (!hadPriorPayments && apply === sale.totalCents) {
+    if (!hadPriorPayments && apply === sale.totalCents && sameSession) {
       const {
         debtorName: _debtor,
         fiadoPayments: _payments,
@@ -110,6 +113,7 @@ export function settleFiadoSales(
       ...(paymentMethod === 'cash'
         ? { amountPaidCents: apply + cashChange, changeCents: cashChange }
         : {}),
+      ...(settlementSessionId ? { sessionId: settlementSessionId } : {}),
     };
 
     return {

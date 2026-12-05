@@ -325,4 +325,39 @@ describe('report-aggregator', () => {
     expect(report3.byPaymentMethod.debit).toEqual({ count: 1, totalCents: 500, percentage: 16.7 });
     expect(report3.fiadoDebtors).toEqual([]);
   });
+
+  it('preserves fiado payment records with settlementSessionId when settled in a different session', () => {
+    const priorSale: Sale = {
+      id: 'f-prev',
+      sessionId: 'caixa-1',
+      timestamp: 1000,
+      paymentMethod: 'fiado',
+      totalCents: 1500,
+      debtorName: 'Lucas',
+      items: [{ productId: 'p1', name: 'Pastel', priceCents: 1500, quantity: 1 }],
+    };
+
+    const settledInSession2 = settleFiadoSales(
+      [priorSale],
+      ['f-prev'],
+      'pix',
+      undefined,
+      1500,
+      5000,
+      'caixa-2',
+    );
+
+    expect(settledInSession2).toHaveLength(1);
+    expect(settledInSession2[0].paymentMethod).toBe('fiado');
+    expect(settledInSession2[0].sessionId).toBe('caixa-1');
+    expect(settledInSession2[0].fiadoPayments).toEqual([
+      {
+        id: 'fp-f-prev-1',
+        sessionId: 'caixa-2',
+        timestamp: 5000,
+        paymentMethod: 'pix',
+        amountCents: 1500,
+      },
+    ]);
+  });
 });

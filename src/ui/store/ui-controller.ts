@@ -6,6 +6,14 @@ import {
   clearCart,
   decrementItem,
 } from '../../domain/cart';
+import {
+  closeCashSession as buildClosedCashSession,
+  formatCashDifferenceLabel,
+  getActiveSession as findActiveCashSession,
+  openCashSession as buildOpenCashSession,
+  validateCloseSessionInput,
+  validateOpenSessionInput,
+} from '../../domain/cash-session';
 import { formatCentsToBRL } from '../../domain/currency';
 import type { IStorageRepository } from '../../domain/ports';
 import { getSaleRemainingFiadoCents, settleFiadoSales } from '../../domain/report-aggregator';
@@ -16,6 +24,7 @@ import {
   type AppConfig,
   type AppTab,
   type CartItem,
+  type CashRegisterSession,
   type ColorSchemeMode,
   type PaymentMethod,
   type Product,
@@ -45,6 +54,7 @@ export interface UIState {
   config: AppConfig | undefined;
   products: Product[];
   sales: Sale[];
+  sessions: CashRegisterSession[];
   cart: CartItem[];
   activeTab: AppTab;
   selectedCategory: string;
@@ -93,6 +103,7 @@ export class UIController {
     config: undefined,
     products: [],
     sales: [],
+    sessions: [],
     cart: [],
     activeTab: 'pos',
     selectedCategory: ALL_CATEGORY,
@@ -168,10 +179,11 @@ export class UIController {
   }
 
   async init(): Promise<void> {
-    const [config, products, sales] = await Promise.all([
+    const [config, products, sales, sessions] = await Promise.all([
       this.repository.getConfig(),
       this.repository.getProducts(),
       this.repository.getSales(),
+      this.repository.getSessions(),
     ]);
 
     const colorMode: ColorSchemeMode = config?.colorMode ?? 'light';
@@ -201,6 +213,7 @@ export class UIController {
       config,
       products,
       sales,
+      sessions,
       isMemoryFallback: this.repository.isUsingMemoryFallback(),
     });
 
@@ -284,12 +297,113 @@ export class UIController {
     };
   }
 
+  getActiveSession(): CashRegisterSession | undefined {
+    return findActiveCashSession(this.state.sessions);
+  }
+
+  async openCashSession(input: {
+    openingCashCents: number;
+    label?: string;
+    operatorName?: string;
+  }): Promise<{ ok: boolean; error?: string; session?: CashRegisterSession }> {
+    if (this.getActiveSession()) {
+      return { ok: false, error: 'Já existe um caixa aberto.' };
+    }
+
+    const validation = validateOpenSessionInput(input);
+    if (!validation.valid) {
+      return { ok: false, error: validation.errors[0] };
+    }
+
+    const session = buildOpenCashSession({
+      id: generateId('caixa'),
+      openingCashCents: validation.data.openingCashCents,
+      label: validation.data.label,
+      operatorName: validation.data.operatorName,
+    });
+
+    await this.repository.saveSession(session);
+    const sessions = await this.repository.getSessions();
+
+    this.setState({
+      sessions,
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+    this.showToast(
+      `Caixa aberto • Saldo inicial: ${formatCentsToBRL(session.openingCashCents)}`,
+      'success',
+    );
+    return { ok: true, session };
+  }
+
+  async closeCashSession(input: {
+    countedCashCents: number;
+    closingNotes?: string;
+  }): Promise<{ ok: boolean; error?: string; session?: CashRegisterSession }> {
+    const active = this.getActiveSession();
+    if (!active) {
+      return { ok: false, error: 'Nenhum caixa aberto no momento.' };
+    }
+
+    const validation = validateCloseSessionInput(input);
+    if (!validation.valid) {
+      return { ok: false, error: validation.errors[0] };
+    }
+
+    const closed = buildClosedCashSession(active, this.state.sales, validation.data);
+    await this.repository.saveSession(closed);
+    const sessions = await this.repository.getSessions();
+
+    this.setState({
+      sessions,
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+
+    const diffInfo = formatCashDifferenceLabel(closed.closing?.cashDifferenceCents ?? 0);
+    this.showToast(`Caixa fechado • ${diffInfo.label}`, 'success');
+    return { ok: true, session: closed };
+  }
+
+  async deleteClosedSession(
+    sessionId: string,
+    pinInput?: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const requiredPin = this.state.config?.adminPin;
+    if (requiredPin && pinInput !== requiredPin) {
+      return { ok: false, error: 'PIN incorreto.' };
+    }
+
+    const target = this.state.sessions.find((session) => session.id === sessionId);
+    if (!target) {
+      return { ok: false, error: 'Registro de fechamento não encontrado.' };
+    }
+    if (target.status === 'open') {
+      return { ok: false, error: 'Feche o caixa antes de remover o registro.' };
+    }
+
+    await this.repository.deleteSession(sessionId);
+    const sessions = await this.repository.getSessions();
+
+    this.setState({
+      sessions,
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+    this.showToast('Registro de fechamento removido.', 'info');
+    return { ok: true };
+  }
+
   async checkoutSale(
     paymentMethod: PaymentMethod,
     amountPaidCents?: number,
     debtorName?: string,
   ): Promise<boolean> {
     if (this.state.cart.length === 0) {
+      return false;
+    }
+
+    const activeSession = this.getActiveSession();
+    if (!activeSession) {
+      this.showToast('Abra o caixa antes de registrar vendas.', 'error');
       return false;
     }
 
@@ -326,6 +440,7 @@ export class UIController {
       items: this.state.cart.map((item) => ({ ...item })),
       totalCents,
       paymentMethod,
+      sessionId: activeSession.id,
       ...(paymentMethod === 'cash' ? { amountPaidCents: amountPaidCents ?? totalCents, changeCents } : {}),
       ...(normalizedDebtorName ? { debtorName: normalizedDebtorName } : {}),
     };
@@ -390,12 +505,15 @@ export class UIController {
       changeCents = calc.changeCents;
     }
 
+    const activeSessionId = this.getActiveSession()?.id;
     const updatedSales = settleFiadoSales(
       this.state.sales,
       saleIds,
       paymentMethod,
       amountPaidCents,
       toSettleCents,
+      Date.now(),
+      activeSessionId,
     );
     await this.repository.updateSales(updatedSales);
     const sales = await this.repository.getSales();
@@ -666,6 +784,14 @@ export class UIController {
   }
 
   async deleteSale(saleId: string, pinInput?: string): Promise<{ ok: boolean; error?: string }> {
+    const targetSale = this.state.sales.find((sale) => sale.id === saleId);
+    if (targetSale?.sessionId) {
+      const parentSession = this.state.sessions.find((s) => s.id === targetSale.sessionId);
+      if (parentSession?.status === 'closed') {
+        return { ok: false, error: 'Não é possível remover vendas de um caixa já fechado.' };
+      }
+    }
+
     const requiredPin = this.state.config?.adminPin;
     if (requiredPin && pinInput !== requiredPin) {
       return { ok: false, error: 'PIN incorreto.' };
@@ -704,6 +830,7 @@ export class UIController {
       config: undefined,
       products: [],
       sales: [],
+      sessions: [],
       cart: [],
       activeTab: 'pos',
       selectedCategory: ALL_CATEGORY,

@@ -1,4 +1,4 @@
-import type { AppConfig, Product, Sale, SharePayload } from './types';
+import type { AppConfig, CashRegisterSession, Product, Sale, SharePayload } from './types';
 
 /**
  * Persistence port for local-first storage (IndexedDB with RAM fallback).
@@ -15,6 +15,9 @@ export interface IStorageRepository {
   updateSales(sales: Sale[]): Promise<void>;
   deleteSale(id: string): Promise<void>;
   clearSales(): Promise<void>;
+  getSessions(): Promise<CashRegisterSession[]>;
+  saveSession(session: CashRegisterSession): Promise<void>;
+  deleteSession(id: string): Promise<void>;
   resetAllData(): Promise<void>;
   isUsingMemoryFallback(): boolean;
 }

@@ -14,10 +14,11 @@ import { registerAppSW } from './infrastructure/pwa/register-pwa';
 import { IndexedDBRepository } from './infrastructure/storage/indexeddb-repository';
 import './style.css';
 import { AdminView } from './ui/components/admin-view';
+import { openOpenCashSessionDialog } from './ui/components/cash-session-dialogs';
 import { OnboardingWizard } from './ui/components/onboarding-wizard';
 import { openPaymentDialog } from './ui/components/payment-dialog';
 import { renderPosView } from './ui/components/pos-view';
-import { renderReportView } from './ui/components/report-view';
+import { ReportView } from './ui/components/report-view';
 import { SalesView } from './ui/components/sales-view';
 import { escapeHtml, UIController, type UIState } from './ui/store/ui-controller';
 
@@ -76,15 +77,33 @@ function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIContr
       </div>
     `;
 
-  const navItems: Array<{ id: AppTab; label: string; icon: string; badge?: number }> = [
+  const activeSession = controller.getActiveSession();
+  const sessionSalesCount = activeSession
+    ? state.sales.filter((sale) => sale.sessionId === activeSession.id).length
+    : state.sales.length;
+
+  const navItems: Array<{
+    id: AppTab;
+    label: string;
+    icon: string;
+    badge?: string | number;
+    badgeTone?: 'open' | 'closed' | 'neutral';
+  }> = [
     { id: 'pos', label: 'Caixa', icon: 'point_of_sale' },
     {
       id: 'sales',
       label: 'Vendas',
       icon: 'history',
-      badge: state.sales.length > 0 ? state.sales.length : undefined,
+      badge: sessionSalesCount > 0 ? sessionSalesCount : undefined,
+      badgeTone: 'neutral',
     },
-    { id: 'report', label: 'Fechamento', icon: 'assessment' },
+    {
+      id: 'report',
+      label: 'Fechamento',
+      icon: 'assessment',
+      badge: activeSession ? 'Aberto' : 'Fechado',
+      badgeTone: activeSession ? 'open' : 'closed',
+    },
     { id: 'admin', label: 'Gestão', icon: 'tune' },
   ];
 
@@ -105,11 +124,17 @@ function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIContr
         <div
           id="header-nav-menu"
           role="menu"
-          class="absolute right-0 top-12 z-50 hidden w-56 rounded-2xl border border-outline-variant/70 bg-surface-container-high p-1.5 shadow-xl"
+          class="absolute right-0 top-12 z-50 hidden w-60 rounded-2xl border border-outline-variant/70 bg-surface-container-high p-1.5 shadow-xl"
         >
           ${navItems
             .map((item) => {
               const active = state.activeTab === item.id;
+              const badgeClass =
+                item.badgeTone === 'open'
+                  ? 'bg-primary-container text-on-primary-container'
+                  : item.badgeTone === 'closed'
+                    ? 'bg-surface-container-highest text-on-surface-variant'
+                    : 'bg-secondary-container text-on-secondary-container';
               return `
                 <button
                   type="button"
@@ -127,7 +152,7 @@ function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIContr
                   </span>
                   ${
                     item.badge !== undefined
-                      ? `<span class="rounded-full bg-secondary-container px-2 py-0.5 text-[11px] font-bold text-on-secondary-container">
+                      ? `<span class="rounded-full px-2 py-0.5 text-[11px] font-bold ${badgeClass}">
                           ${item.badge}
                         </span>`
                       : ''
@@ -340,6 +365,7 @@ function bootstrap(): void {
       ></div>
       <div id="app-payment-dialog"></div>
       <div id="app-import-dialog"></div>
+      <div id="app-session-dialog"></div>
     </div>
   `;
 
@@ -349,6 +375,7 @@ function bootstrap(): void {
   const toastEl = root.querySelector<HTMLElement>('#app-toast')!;
   const paymentDialogEl = root.querySelector<HTMLElement>('#app-payment-dialog')!;
   const importDialogEl = root.querySelector<HTMLElement>('#app-import-dialog')!;
+  const sessionDialogEl = root.querySelector<HTMLElement>('#app-session-dialog')!;
 
   let controller!: UIController;
   const repository = new IndexedDBRepository({
@@ -361,6 +388,7 @@ function bootstrap(): void {
 
   const onboardingWizard = new OnboardingWizard();
   const salesView = new SalesView();
+  const reportView = new ReportView();
   const adminView = new AdminView();
 
   registerAppSW({
@@ -387,7 +415,8 @@ function bootstrap(): void {
       prevState.config !== state.config ||
       prevState.isOnline !== state.isOnline ||
       prevState.activeTab !== state.activeTab ||
-      prevState.sales.length !== state.sales.length
+      prevState.sales.length !== state.sales.length ||
+      prevState.sessions !== state.sessions
     ) {
       renderHeader(headerEl, state, controller);
     }
@@ -415,6 +444,7 @@ function bootstrap(): void {
       prevState.activeTab !== state.activeTab ||
       prevState.products !== state.products ||
       prevState.sales !== state.sales ||
+      prevState.sessions !== state.sessions ||
       prevState.cart !== state.cart ||
       prevState.selectedCategory !== state.selectedCategory ||
       prevState.adminUnlocked !== state.adminUnlocked ||
@@ -431,13 +461,25 @@ function bootstrap(): void {
       if (!state.config?.initialized) {
         onboardingWizard.render(mainEl, state, controller);
       } else if (state.activeTab === 'pos') {
-        renderPosView(mainEl, state, controller, () => {
-          openPaymentDialog(paymentDialogEl, controller);
-        });
+        renderPosView(
+          mainEl,
+          state,
+          controller,
+          () => {
+            openPaymentDialog(paymentDialogEl, controller);
+          },
+          () => {
+            openOpenCashSessionDialog(sessionDialogEl, controller, () => {
+              if (controller.getCartTotals().totalItems > 0) {
+                openPaymentDialog(paymentDialogEl, controller);
+              }
+            });
+          },
+        );
       } else if (state.activeTab === 'sales') {
         salesView.render(mainEl, state, controller);
       } else if (state.activeTab === 'report') {
-        renderReportView(mainEl, state, controller);
+        reportView.render(mainEl, state, controller, sessionDialogEl);
       } else {
         adminView.render(mainEl, state, controller);
       }
