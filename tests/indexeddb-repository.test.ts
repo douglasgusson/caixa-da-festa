@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import type { AppConfig, Product, Sale } from '../src/domain/types';
+import type { AppConfig, CashRegisterSession, Product, Sale } from '../src/domain/types';
 import { IndexedDBRepository } from '../src/infrastructure/storage/indexeddb-repository';
 
 const sampleConfig: AppConfig = {
@@ -49,6 +49,44 @@ const saleNewer: Sale = {
   items: [{ productId: 'p-b', name: 'Água', priceCents: 400, quantity: 1 }],
 };
 
+const openSessionSample: CashRegisterSession = {
+  id: 'c-open',
+  status: 'open',
+  openedAt: 1000,
+  openingCashCents: 5000,
+  label: 'Turno Manhã',
+};
+
+const closedSessionSample: CashRegisterSession = {
+  id: 'c-closed',
+  status: 'closed',
+  openedAt: 2000,
+  openingCashCents: 10000,
+  label: 'Turno Noite',
+  operatorName: 'Maria',
+  closing: {
+    closedAt: 3000,
+    expectedCashCents: 12000,
+    countedCashCents: 12000,
+    cashDifferenceCents: 0,
+    closingNotes: 'Caixa batido',
+    priorFiadoReceipts: { cash: 0, pix: 0, debit: 0, credit: 0 },
+    summary: {
+      totalRevenueCents: 2000,
+      totalOrders: 1,
+      byPaymentMethod: {
+        cash: { count: 1, totalCents: 2000, percentage: 100 },
+        pix: { count: 0, totalCents: 0, percentage: 0 },
+        debit: { count: 0, totalCents: 0, percentage: 0 },
+        credit: { count: 0, totalCents: 0, percentage: 0 },
+        fiado: { count: 0, totalCents: 0, percentage: 0 },
+      },
+      productRanking: [{ productId: 'p-a', name: 'Pastel', quantitySold: 2, totalCents: 2000 }],
+      fiadoDebtors: [{ debtorName: 'Ana', orderCount: 1, totalCents: 500, saleIds: ['f1'] }],
+    },
+  },
+};
+
 describe('IndexedDBRepository', () => {
   it('performs full CRUD for config, products (ordered), and sales (descending), plus clears and resets', async () => {
     const dbName = `test-db-${Date.now()}-${Math.random()}`;
@@ -95,10 +133,20 @@ describe('IndexedDBRepository', () => {
     expect(await repo.getSales()).toEqual([]);
     expect(await repo.getConfig()).toEqual(sampleConfig);
 
+    await repo.saveSession(openSessionSample);
+    await repo.saveSession(closedSessionSample);
+    const sessions = await repo.getSessions();
+    expect(sessions.map((s) => s.id)).toEqual(['c-closed', 'c-open']);
+    expect(sessions[0].closing?.summary.fiadoDebtors).toHaveLength(1);
+
+    await repo.deleteSession('c-open');
+    expect((await repo.getSessions()).map((s) => s.id)).toEqual(['c-closed']);
+
     await repo.resetAllData();
     expect(await repo.getConfig()).toBeUndefined();
     expect(await repo.getProducts()).toEqual([]);
     expect(await repo.getSales()).toEqual([]);
+    expect(await repo.getSessions()).toEqual([]);
     expect(repo.isUsingMemoryFallback()).toBe(false);
   });
 
@@ -139,9 +187,17 @@ describe('IndexedDBRepository', () => {
     await repo.clearSales();
     expect(await repo.getSales()).toEqual([]);
 
+    await repo.saveSession(openSessionSample);
+    await repo.saveSession(closedSessionSample);
+    expect((await repo.getSessions()).map((s) => s.id)).toEqual(['c-closed', 'c-open']);
+
+    await repo.deleteSession('c-open');
+    expect((await repo.getSessions()).map((s) => s.id)).toEqual(['c-closed']);
+
     await repo.resetAllData();
     expect(await repo.getConfig()).toBeUndefined();
     expect(await repo.getProducts()).toEqual([]);
+    expect(await repo.getSessions()).toEqual([]);
   });
 
   it('switches to RAM fallback seamlessly when a DB operation throws mid-session', async () => {

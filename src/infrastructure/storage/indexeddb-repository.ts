@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { IStorageRepository } from '../../domain/ports';
-import type { AppConfig, Product, Sale } from '../../domain/types';
+import type { AppConfig, CashRegisterSession, Product, Sale } from '../../domain/types';
 
 export interface CantinaDBSchema extends DBSchema {
   config: {
@@ -15,6 +15,10 @@ export interface CantinaDBSchema extends DBSchema {
     key: string;
     value: Sale;
   };
+  sessions: {
+    key: string;
+    value: CashRegisterSession;
+  };
 }
 
 export interface IndexedDBRepositoryOptions {
@@ -24,7 +28,7 @@ export interface IndexedDBRepositoryOptions {
 }
 
 const DEFAULT_DB_NAME = 'caixa-cantina-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 /**
  * Local-first repository backed by IndexedDB with automatic RAM fallback when
@@ -41,6 +45,7 @@ export class IndexedDBRepository implements IStorageRepository {
   private memoryConfig: AppConfig | undefined = undefined;
   private readonly memoryProducts = new Map<string, Product>();
   private readonly memorySales = new Map<string, Sale>();
+  private readonly memorySessions = new Map<string, CashRegisterSession>();
 
   constructor(options: IndexedDBRepositoryOptions = {}) {
     this.dbName = options.dbName ?? DEFAULT_DB_NAME;
@@ -71,6 +76,9 @@ export class IndexedDBRepository implements IStorageRepository {
                 }
                 if (!db.objectStoreNames.contains('sales')) {
                   db.createObjectStore('sales', { keyPath: 'id' });
+                }
+                if (!db.objectStoreNames.contains('sessions')) {
+                  db.createObjectStore('sessions', { keyPath: 'id' });
                 }
               },
             });
@@ -283,18 +291,89 @@ export class IndexedDBRepository implements IStorageRepository {
     );
   }
 
+  private cloneSession(session: CashRegisterSession): CashRegisterSession {
+    if (!session.closing) {
+      return { ...session };
+    }
+    const { closing } = session;
+    return {
+      ...session,
+      closing: {
+        ...closing,
+        priorFiadoReceipts: { ...closing.priorFiadoReceipts },
+        summary: {
+          ...closing.summary,
+          byPaymentMethod: {
+            cash: { ...closing.summary.byPaymentMethod.cash },
+            pix: { ...closing.summary.byPaymentMethod.pix },
+            debit: { ...closing.summary.byPaymentMethod.debit },
+            credit: { ...closing.summary.byPaymentMethod.credit },
+            fiado: { ...closing.summary.byPaymentMethod.fiado },
+          },
+          productRanking: closing.summary.productRanking.map((item) => ({ ...item })),
+          fiadoDebtors: closing.summary.fiadoDebtors.map((debtor) => ({
+            ...debtor,
+            saleIds: [...debtor.saleIds],
+          })),
+        },
+      },
+    };
+  }
+
+  async getSessions(): Promise<CashRegisterSession[]> {
+    return this.executeWithFallback(
+      async (db) => {
+        const items = await db.getAll('sessions');
+        this.memorySessions.clear();
+        for (const item of items) {
+          this.memorySessions.set(item.id, this.cloneSession(item));
+        }
+        return items.sort((a, b) => b.openedAt - a.openedAt);
+      },
+      () =>
+        Array.from(this.memorySessions.values(), (session) => this.cloneSession(session)).sort(
+          (a, b) => b.openedAt - a.openedAt,
+        ),
+    );
+  }
+
+  async saveSession(session: CashRegisterSession): Promise<void> {
+    const cloned = this.cloneSession(session);
+    this.memorySessions.set(cloned.id, cloned);
+
+    await this.executeWithFallback(
+      async (db) => {
+        await db.put('sessions', cloned);
+      },
+      () => undefined,
+    );
+  }
+
+  async deleteSession(id: string): Promise<void> {
+    this.memorySessions.delete(id);
+
+    await this.executeWithFallback(
+      async (db) => {
+        await db.delete('sessions', id);
+      },
+      () => undefined,
+    );
+  }
+
   async resetAllData(): Promise<void> {
     this.memoryConfig = undefined;
     this.memoryProducts.clear();
     this.memorySales.clear();
+    this.memorySessions.clear();
 
     await this.executeWithFallback(
       async (db) => {
-        const tx = db.transaction(['config', 'products', 'sales'], 'readwrite');
+        const tx = db.transaction(['config', 'products', 'sales', 'sessions'], 'readwrite');
         await Promise.all([
           tx.objectStore('config').clear(),
           tx.objectStore('products').clear(),
           tx.objectStore('sales').clear(),
+          tx.objectStore('sessions').clear(),
           tx.done,
         ]);
       },

@@ -38,9 +38,23 @@ function formatSaleTimestamp(timestamp: number): string {
  */
 export class SalesView {
   private filterMethod: PaymentMethod | 'all' = 'all';
+  private scopeFilter: 'current' | 'all' = 'current';
 
   render(container: HTMLElement, state: UIState, controller: UIController): void {
-    const allSales = [...state.sales].sort((a, b) => b.timestamp - a.timestamp);
+    const activeSession = controller.getActiveSession();
+    const hasOtherSales = Boolean(
+      activeSession && state.sales.some((sale) => sale.sessionId !== activeSession.id),
+    );
+    const closedSessionIds = new Set(
+      state.sessions.filter((s) => s.status === 'closed').map((s) => s.id),
+    );
+
+    const scopedBase =
+      activeSession && (this.scopeFilter === 'current' || !hasOtherSales)
+        ? state.sales.filter((sale) => sale.sessionId === activeSession.id)
+        : state.sales;
+
+    const allSales = [...scopedBase].sort((a, b) => b.timestamp - a.timestamp);
     const filteredSales =
       this.filterMethod === 'all'
         ? allSales
@@ -155,6 +169,10 @@ export class SalesView {
                 }
               }
 
+              const isClosedSessionSale = Boolean(
+                sale.sessionId && closedSessionIds.has(sale.sessionId),
+              );
+
               return `
                 <article class="flex flex-col gap-2.5 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
                   <div class="flex items-start justify-between gap-2">
@@ -164,6 +182,13 @@ export class SalesView {
                         <span>${PAYMENT_METHOD_LABELS[sale.paymentMethod]}</span>
                       </span>
                       ${statusBadgeHtml}
+                      ${
+                        isClosedSessionSale
+                          ? `<span class="rounded-full bg-surface-container-highest px-2 py-0.5 text-[11px] font-semibold text-on-surface-variant">
+                              Turno fechado
+                            </span>`
+                          : ''
+                      }
                       <span class="text-xs font-medium text-on-surface-variant">
                         ${formatSaleTimestamp(sale.timestamp)}
                       </span>
@@ -181,15 +206,49 @@ export class SalesView {
                     <div class="min-w-0">
                       ${extraInfoHtml}
                     </div>
-                    <md-text-button data-delete-sale="${escapeHtml(sale.id)}" class="shrink-0">
-                      <span slot="icon" class="material-symbols-outlined text-[18px] text-error">delete</span>
-                      <span class="text-error">Estornar / Remover</span>
-                    </md-text-button>
+                    ${
+                      isClosedSessionSale
+                        ? ''
+                        : `<md-text-button data-delete-sale="${escapeHtml(sale.id)}" class="shrink-0">
+                            <span slot="icon" class="material-symbols-outlined text-[18px] text-error">delete</span>
+                            <span class="text-error">Estornar / Remover</span>
+                          </md-text-button>`
+                    }
                   </div>
                 </article>
               `;
             })
             .join('');
+
+    const scopeToggleHtml =
+      activeSession && hasOtherSales
+        ? `
+          <div class="flex gap-2">
+            <button
+              type="button"
+              data-sales-scope="current"
+              class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                this.scopeFilter === 'current'
+                  ? 'bg-primary-container text-on-primary-container'
+                  : 'border border-outline-variant bg-surface-container-low text-on-surface-variant'
+              }"
+            >
+              Turno atual
+            </button>
+            <button
+              type="button"
+              data-sales-scope="all"
+              class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                this.scopeFilter === 'all'
+                  ? 'bg-primary-container text-on-primary-container'
+                  : 'border border-outline-variant bg-surface-container-low text-on-surface-variant'
+              }"
+            >
+              Todas as vendas
+            </button>
+          </div>
+        `
+        : '';
 
     container.innerHTML = `
       <div class="flex flex-col gap-3 pb-6">
@@ -203,6 +262,8 @@ export class SalesView {
           <span class="material-symbols-outlined text-2xl opacity-80">history</span>
         </div>
 
+        ${scopeToggleHtml}
+
         <div class="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
           ${filterChipsHtml}
         </div>
@@ -214,6 +275,13 @@ export class SalesView {
 
       <div id="sales-dialog-host"></div>
     `;
+
+    container.querySelectorAll<HTMLButtonElement>('[data-sales-scope]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.scopeFilter = btn.dataset.salesScope as 'current' | 'all';
+        this.render(container, controller.getState(), controller);
+      });
+    });
 
     container.querySelectorAll<HTMLButtonElement>('[data-sales-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
