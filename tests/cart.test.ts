@@ -8,6 +8,7 @@ import {
   decrementItem,
   getItemQuantity,
   removeItem,
+  suggestCashAmountsCents,
 } from '../src/domain/cart';
 import type { Product } from '../src/domain/types';
 
@@ -105,5 +106,15 @@ describe('cart', () => {
       changeCents: 0,
       missingCents: 650,
     });
+  });
+
+  it('suggests up to 4 rounded-up cash amounts strictly above total', () => {
+    expect(suggestCashAmountsCents(0)).toEqual([]);
+    expect(suggestCashAmountsCents(-500)).toEqual([]);
+    expect(suggestCashAmountsCents(700)).toEqual([1000, 2000, 5000, 10000]);
+    expect(suggestCashAmountsCents(2400)).toEqual([2500, 3000, 5000, 10000]);
+    expect(suggestCashAmountsCents(6500)).toEqual([7000, 10000, 20000]);
+    expect(suggestCashAmountsCents(12000)).toEqual([13000, 20000]);
+    expect(suggestCashAmountsCents(25000)).toEqual([26000]);
   });
 });

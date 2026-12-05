@@ -15,6 +15,21 @@ export function formatCentsToBRL(cents: number): string {
 }
 
 /**
+ * Formats integer cents compactly, omitting ",00" on exact whole-real amounts
+ * (e.g., 2500 -> "R$ 25", 1250 -> "R$ 12,50").
+ */
+export function formatCentsCompactBRL(cents: number): string {
+  const safeCents = Number.isFinite(cents) ? Math.trunc(cents) : 0;
+  if (safeCents % 100 === 0) {
+    const isNegative = safeCents < 0;
+    const absReais = Math.floor(Math.abs(safeCents) / 100).toString();
+    const groupedInteger = absReais.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${isNegative ? '-' : ''}R$ ${groupedInteger}`;
+  }
+  return formatCentsToBRL(safeCents);
+}
+
+/**
  * Formats integer cents into an editable BRL decimal string without currency prefix
  * (e.g., 1250 -> "12,50").
  */

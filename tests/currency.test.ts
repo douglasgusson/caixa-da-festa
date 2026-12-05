@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addCents,
+  formatCentsCompactBRL,
   formatCentsToBRL,
   formatCentsToInput,
   multiplyCents,
@@ -21,6 +22,16 @@ describe('currency', () => {
     it('handles non-finite numbers safely as zero', () => {
       expect(formatCentsToBRL(Number.NaN)).toBe('R$ 0,00');
       expect(formatCentsToBRL(Number.POSITIVE_INFINITY)).toBe('R$ 0,00');
+    });
+  });
+
+  describe('formatCentsCompactBRL', () => {
+    it('omits decimal zero on whole reais and preserves fractional cents', () => {
+      expect(formatCentsCompactBRL(2500)).toBe('R$ 25');
+      expect(formatCentsCompactBRL(120000)).toBe('R$ 1.200');
+      expect(formatCentsCompactBRL(-500)).toBe('-R$ 5');
+      expect(formatCentsCompactBRL(1250)).toBe('R$ 12,50');
+      expect(formatCentsCompactBRL(Number.NaN)).toBe('R$ 0');
     });
   });
 

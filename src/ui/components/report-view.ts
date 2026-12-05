@@ -1,5 +1,10 @@
-import { calculateChangeCents } from '../../domain/cart';
-import { formatCentsToBRL, formatCentsToInput, parseBRLInputToCents } from '../../domain/currency';
+import { calculateChangeCents, suggestCashAmountsCents } from '../../domain/cart';
+import {
+  formatCentsCompactBRL,
+  formatCentsToBRL,
+  formatCentsToInput,
+  parseBRLInputToCents,
+} from '../../domain/currency';
 import { buildSaleSummaryReport, formatWhatsAppReport } from '../../domain/report-aggregator';
 import {
   PAYMENT_METHOD_LABELS,
@@ -20,8 +25,6 @@ type MdTextFieldElement = HTMLElement & {
   value: string;
 };
 
-const QUICK_CASH_AMOUNTS = [1000, 2000, 5000, 10000] as const;
-
 const SETTLE_ICONS: Record<SettledPaymentMethod, string> = {
   cash: 'payments',
   pix: 'qr_code_2',
@@ -41,6 +44,7 @@ function openSettleFiadoDialog(
   const availableMethods: readonly SettledPaymentMethod[] =
     configuredNonFiado.length > 0 ? configuredNonFiado : SETTLED_PAYMENT_METHODS;
 
+  const quickCashAmounts = suggestCashAmountsCents(debtor.totalCents);
   let selectedMethod: SettledPaymentMethod = availableMethods[0];
   let amountPaidText = formatCentsToInput(debtor.totalCents);
   let selectedQuickKey: string | null = 'exact';
@@ -71,7 +75,7 @@ function openSettleFiadoDialog(
     )
     .join('');
 
-  const quickChips = QUICK_CASH_AMOUNTS.map((cents) => {
+  const quickChips = quickCashAmounts.map((cents) => {
     const key = String(cents);
     return `
       <button
@@ -81,7 +85,7 @@ function openSettleFiadoDialog(
         aria-pressed="false"
         class="${inactiveQuickClass}"
       >
-        ${formatCentsToBRL(cents)}
+        ${formatCentsCompactBRL(cents)}
       </button>
     `;
   }).join('');
@@ -225,7 +229,7 @@ function openSettleFiadoDialog(
     const parsed = parseBRLInputToCents(amountPaidText);
     if (parsed === debtor.totalCents) {
       selectedQuickKey = 'exact';
-    } else if (parsed !== null && (QUICK_CASH_AMOUNTS as readonly number[]).includes(parsed)) {
+    } else if (parsed !== null && quickCashAmounts.includes(parsed)) {
       selectedQuickKey = String(parsed);
     } else {
       selectedQuickKey = null;
@@ -234,12 +238,8 @@ function openSettleFiadoDialog(
     updateFeedback();
   });
 
-  cancelBtn?.addEventListener('click', () => {
-    dialog?.close();
-  });
-
-  confirmBtn?.addEventListener('click', async () => {
-    if (submitting) {
+  const confirmSettlement = async (): Promise<void> => {
+    if (submitting || confirmBtn?.disabled) {
       return;
     }
     submitting = true;
@@ -255,6 +255,21 @@ function openSettleFiadoDialog(
     if (ok) {
       dialog?.close();
     }
+  };
+
+  cashInput?.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void confirmSettlement();
+    }
+  });
+
+  cancelBtn?.addEventListener('click', () => {
+    dialog?.close();
+  });
+
+  confirmBtn?.addEventListener('click', () => {
+    void confirmSettlement();
   });
 
   dialog?.addEventListener('closed', () => {

@@ -115,3 +115,33 @@ export function calculateChangeCents(
     missingCents: Math.abs(diff),
   };
 }
+
+const STANDARD_CASH_BILLS_CENTS = [500, 1000, 2000, 5000, 10000, 20000] as const;
+
+/**
+ * Suggests up to 4 practical rounded-up cash amounts strictly above `totalCents`
+ * so cashiers never get error-producing bill shortcuts.
+ */
+export function suggestCashAmountsCents(totalCents: number): number[] {
+  const safeTotal = Math.trunc(totalCents);
+  if (!Number.isFinite(totalCents) || safeTotal <= 0) {
+    return [];
+  }
+
+  const candidates = new Set<number>();
+
+  if (safeTotal < 10000) {
+    candidates.add((Math.floor(safeTotal / 500) + 1) * 500);
+  }
+  candidates.add((Math.floor(safeTotal / 1000) + 1) * 1000);
+
+  for (const bill of STANDARD_CASH_BILLS_CENTS) {
+    if (bill > safeTotal) {
+      candidates.add(bill);
+    }
+  }
+
+  return Array.from(candidates)
+    .sort((a, b) => a - b)
+    .slice(0, 4);
+}
