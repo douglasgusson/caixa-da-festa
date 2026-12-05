@@ -1,0 +1,110 @@
+import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  plugins: [
+    tailwindcss(),
+    VitePWA({
+      registerType: 'prompt',
+      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
+      manifest: {
+        name: 'Caixa da Cantina',
+        short_name: 'Caixa',
+        description: 'PDV offline-first e white-label para cantinas comunitárias',
+        theme_color: '#1e40af',
+        background_color: '#f8fafc',
+        display: 'standalone',
+        orientation: 'portrait',
+        lang: 'pt-BR',
+        start_url: './',
+        scope: './',
+        icons: [
+          {
+            src: 'icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+        file_handlers: [
+          {
+            action: './',
+            accept: {
+              'application/json': ['.json'],
+            },
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'google-fonts-stylesheets',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts-webfonts',
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+            },
+          },
+        ],
+      },
+    }),
+  ],
+  test: {
+    environment: 'jsdom',
+    include: ['tests/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'html', 'lcov'],
+      include: [
+        'src/domain/**/*.ts',
+        'src/infrastructure/storage/**/*.ts',
+        'src/infrastructure/share/**/*.ts',
+        'src/infrastructure/pwa/pwa-manager.ts',
+      ],
+      exclude: ['src/domain/ports.ts'],
+      thresholds: {
+        'src/domain/**/*.ts': {
+          lines: 90,
+          branches: 90,
+          functions: 90,
+        },
+        'src/infrastructure/**/*.ts': {
+          lines: 80,
+          branches: 80,
+          functions: 80,
+        },
+      },
+    },
+  },
+});
