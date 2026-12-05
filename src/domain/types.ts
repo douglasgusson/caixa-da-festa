@@ -33,6 +33,15 @@ export interface CartItem {
   quantity: number;
 }
 
+export interface FiadoPaymentRecord {
+  id: string;
+  timestamp: number;
+  paymentMethod: SettledPaymentMethod;
+  amountCents: number;
+  amountPaidCents?: number;
+  changeCents?: number;
+}
+
 export interface Sale {
   id: string;
   timestamp: number;
@@ -42,6 +51,7 @@ export interface Sale {
   amountPaidCents?: number;
   changeCents?: number;
   debtorName?: string;
+  fiadoPayments?: FiadoPaymentRecord[];
 }
 
 export interface SharePayload {

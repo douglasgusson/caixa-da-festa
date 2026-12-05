@@ -77,9 +77,16 @@ describe('IndexedDBRepository', () => {
     expect(sales.map((s) => s.id)).toEqual(['s2', 's1']);
 
     await repo.updateSales([]);
-    await repo.updateSales([{ ...saleNewer, paymentMethod: 'debit' }]);
+    await repo.updateSales([
+      {
+        ...saleNewer,
+        paymentMethod: 'fiado',
+        debtorName: 'Maria',
+        fiadoPayments: [{ id: 'fp-1', timestamp: 2500, paymentMethod: 'debit', amountCents: 200 }],
+      },
+    ]);
     const updatedSales = await repo.getSales();
-    expect(updatedSales.find((s) => s.id === 's2')?.paymentMethod).toBe('debit');
+    expect(updatedSales.find((s) => s.id === 's2')?.fiadoPayments).toHaveLength(1);
 
     await repo.deleteSale('s1');
     expect((await repo.getSales()).map((s) => s.id)).toEqual(['s2']);

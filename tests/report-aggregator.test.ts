@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildSaleSummaryReport,
   formatWhatsAppReport,
+  getSaleRemainingFiadoCents,
   settleFiadoSales,
 } from '../src/domain/report-aggregator';
 import type { AppConfig, Sale } from '../src/domain/types';
@@ -234,5 +235,94 @@ describe('report-aggregator', () => {
       percentage: 0,
     });
     expect(updatedReport.fiadoDebtors).toEqual([]);
+  });
+
+  it('supports partial fiado payments across multiple steps and FIFO across orders', () => {
+    const sales: Sale[] = [
+      {
+        id: 'f1',
+        timestamp: 1000,
+        paymentMethod: 'fiado',
+        totalCents: 2000,
+        debtorName: 'Carlos',
+        items: [{ productId: 'p1', name: 'Espetinho', priceCents: 2000, quantity: 1 }],
+      },
+      {
+        id: 'f2',
+        timestamp: 2000,
+        paymentMethod: 'fiado',
+        totalCents: 1000,
+        debtorName: 'Carlos',
+        items: [{ productId: 'p2', name: 'Pastel', priceCents: 1000, quantity: 1 }],
+      },
+    ];
+
+    expect(getSaleRemainingFiadoCents({ ...sales[0], paymentMethod: 'pix' })).toBe(0);
+    expect(getSaleRemainingFiadoCents(sales[0])).toBe(2000);
+    expect(settleFiadoSales(sales, ['f1'], 'pix', undefined, 0)).toEqual([]);
+
+    // Step 1: Carlos pays R$ 15,00 via Pix (partially settles f1, leaves R$ 5,00 on f1 + R$ 10,00 on f2)
+    const step1Updated = settleFiadoSales(sales, ['f1', 'f2'], 'pix', undefined, 1500, 5000);
+    expect(step1Updated).toHaveLength(1);
+    expect(step1Updated[0].paymentMethod).toBe('fiado');
+    expect(step1Updated[0].fiadoPayments).toEqual([
+      {
+        id: 'fp-f1-1',
+        timestamp: 5000,
+        paymentMethod: 'pix',
+        amountCents: 1500,
+      },
+    ]);
+
+    const afterStep1: Sale[] = [step1Updated[0], sales[1]];
+    expect(getSaleRemainingFiadoCents(afterStep1[0])).toBe(500);
+    const report1 = buildSaleSummaryReport(afterStep1);
+    expect(report1.totalRevenueCents).toBe(3000);
+    expect(report1.byPaymentMethod.pix).toEqual({ count: 1, totalCents: 1500, percentage: 50 });
+    expect(report1.byPaymentMethod.fiado).toEqual({ count: 2, totalCents: 1500, percentage: 50 });
+    expect(report1.fiadoDebtors).toEqual([
+      { debtorName: 'Carlos', orderCount: 2, totalCents: 1500, saleIds: ['f1', 'f2'] },
+    ]);
+
+    // Step 2: Carlos pays R$ 10,00 in Cash with R$ 20,00 tendered (closes f1's R$ 5,00 + abates R$ 5,00 on f2)
+    const step2Updated = settleFiadoSales(afterStep1, ['f1', 'f2'], 'cash', 2000, 1000, 6000);
+    expect(step2Updated).toHaveLength(2);
+    expect(step2Updated[0].fiadoPayments).toHaveLength(2);
+    expect(step2Updated[0].fiadoPayments?.[1]).toEqual({
+      id: 'fp-f1-2',
+      timestamp: 6000,
+      paymentMethod: 'cash',
+      amountCents: 500,
+      amountPaidCents: 500,
+      changeCents: 0,
+    });
+    expect(step2Updated[1].fiadoPayments).toEqual([
+      {
+        id: 'fp-f2-1',
+        timestamp: 6000,
+        paymentMethod: 'cash',
+        amountCents: 500,
+        amountPaidCents: 1500,
+        changeCents: 1000,
+      },
+    ]);
+
+    const report2 = buildSaleSummaryReport(step2Updated);
+    expect(report2.totalRevenueCents).toBe(3000);
+    expect(report2.byPaymentMethod.pix).toEqual({ count: 1, totalCents: 1500, percentage: 50 });
+    expect(report2.byPaymentMethod.cash).toEqual({ count: 2, totalCents: 1000, percentage: 33.3 });
+    expect(report2.byPaymentMethod.fiado).toEqual({ count: 1, totalCents: 500, percentage: 16.7 });
+    expect(report2.fiadoDebtors).toEqual([
+      { debtorName: 'Carlos', orderCount: 1, totalCents: 500, saleIds: ['f2'] },
+    ]);
+
+    // Step 3: Carlos pays the final R$ 5,00 via Debit
+    const step3Updated = settleFiadoSales(step2Updated, ['f2'], 'debit', undefined, 500, 7000);
+    const finalSales: Sale[] = [step2Updated[0], step3Updated[0]];
+    const report3 = buildSaleSummaryReport(finalSales);
+    expect(report3.totalRevenueCents).toBe(3000);
+    expect(report3.byPaymentMethod.fiado).toEqual({ count: 0, totalCents: 0, percentage: 0 });
+    expect(report3.byPaymentMethod.debit).toEqual({ count: 1, totalCents: 500, percentage: 16.7 });
+    expect(report3.fiadoDebtors).toEqual([]);
   });
 });

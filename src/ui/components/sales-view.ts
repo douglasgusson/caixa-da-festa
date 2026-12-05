@@ -1,4 +1,5 @@
 import { formatCentsToBRL, multiplyCents } from '../../domain/currency';
+import { getSaleRemainingFiadoCents } from '../../domain/report-aggregator';
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
@@ -43,7 +44,18 @@ export class SalesView {
     const filteredSales =
       this.filterMethod === 'all'
         ? allSales
-        : allSales.filter((sale) => sale.paymentMethod === this.filterMethod);
+        : allSales.filter((sale) => {
+            if (this.filterMethod === 'fiado') {
+              return (
+                sale.paymentMethod === 'fiado' &&
+                (getSaleRemainingFiadoCents(sale) > 0 || !(sale.fiadoPayments && sale.fiadoPayments.length > 0))
+              );
+            }
+            return (
+              sale.paymentMethod === this.filterMethod ||
+              Boolean(sale.fiadoPayments?.some((payment) => payment.paymentMethod === this.filterMethod))
+            );
+          });
 
     const filteredTotalCents = filteredSales.reduce((sum, sale) => sum + sale.totalCents, 0);
     const requiresPin = Boolean(state.config?.adminPin);
@@ -100,6 +112,7 @@ export class SalesView {
                 .join('');
 
               let extraInfoHtml = '';
+              let statusBadgeHtml = '';
               if (sale.paymentMethod === 'cash' && sale.amountPaidCents !== undefined) {
                 extraInfoHtml = `
                   <p class="text-xs text-on-surface-variant">
@@ -107,11 +120,39 @@ export class SalesView {
                   </p>
                 `;
               } else if (sale.paymentMethod === 'fiado') {
-                extraInfoHtml = `
-                  <p class="text-xs font-semibold text-primary">
-                    Fiado: ${escapeHtml(sale.debtorName?.trim() || 'Não informado')}
-                  </p>
-                `;
+                const debtorLabel = escapeHtml(sale.debtorName?.trim() || 'Não informado');
+                const payments = sale.fiadoPayments ?? [];
+                if (payments.length > 0) {
+                  const remaining = getSaleRemainingFiadoCents(sale);
+                  const settledCents = sale.totalCents - remaining;
+                  const breakdown = payments
+                    .map(
+                      (p) => `${PAYMENT_METHOD_LABELS[p.paymentMethod]} ${formatCentsToBRL(p.amountCents)}`,
+                    )
+                    .join(' + ');
+                  if (remaining === 0) {
+                    statusBadgeHtml = `
+                      <span class="rounded-full bg-primary-container px-2 py-0.5 text-[11px] font-semibold text-on-primary-container">
+                        Quitado
+                      </span>
+                    `;
+                    extraInfoHtml = `
+                      <p class="text-xs font-semibold text-primary">Fiado (${debtorLabel}) • Quitado: ${escapeHtml(breakdown)}</p>
+                    `;
+                  } else {
+                    extraInfoHtml = `
+                      <p class="text-xs font-semibold text-primary">
+                        Fiado: ${debtorLabel} • Abatido ${formatCentsToBRL(settledCents)} (${escapeHtml(breakdown)}) • Restam ${formatCentsToBRL(remaining)}
+                      </p>
+                    `;
+                  }
+                } else {
+                  extraInfoHtml = `
+                    <p class="text-xs font-semibold text-primary">
+                      Fiado: ${debtorLabel}
+                    </p>
+                  `;
+                }
               }
 
               return `
@@ -122,6 +163,7 @@ export class SalesView {
                         <span class="material-symbols-outlined text-[15px]">${PAYMENT_ICONS[sale.paymentMethod]}</span>
                         <span>${PAYMENT_METHOD_LABELS[sale.paymentMethod]}</span>
                       </span>
+                      ${statusBadgeHtml}
                       <span class="text-xs font-medium text-on-surface-variant">
                         ${formatSaleTimestamp(sale.timestamp)}
                       </span>

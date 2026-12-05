@@ -5,6 +5,7 @@ import {
   PAYMENT_METHODS,
   type AppConfig,
   type FiadoDebtorSummary,
+  type FiadoPaymentRecord,
   type PaymentMethod,
   type PaymentMethodSummary,
   type ProductRankingItem,
@@ -14,46 +15,108 @@ import {
 } from './types';
 
 /**
- * Converts selected fiado sales into a settled payment method, clearing `debtorName`
- * and recording cash tendered/change invariants when settled in cash.
+ * Returns the remaining unpaid amount in cents for a fiado sale.
+ */
+export function getSaleRemainingFiadoCents(sale: Sale): number {
+  if (sale.paymentMethod !== 'fiado') {
+    return 0;
+  }
+  const settledCents = (sale.fiadoPayments ?? []).reduce((sum, p) => sum + p.amountCents, 0);
+  return Math.max(0, sale.totalCents - settledCents);
+}
+
+/**
+ * Applies a full or partial payment (`amountToSettleCents`) FIFO across selected open fiado sales.
+ * Full settlement of an untouched order converts it directly to `paymentMethod`; partial payments
+ * (or completions of partially settled orders) append a `FiadoPaymentRecord`.
  */
 export function settleFiadoSales(
   sales: readonly Sale[],
   saleIds: readonly string[],
   paymentMethod: SettledPaymentMethod,
   amountPaidCents?: number,
+  amountToSettleCents?: number,
+  settledAt: number = Date.now(),
 ): Sale[] {
   const targetIdSet = new Set(saleIds);
-  const targets = sales.filter((sale) => targetIdSet.has(sale.id) && sale.paymentMethod === 'fiado');
+  const targets = sales
+    .filter((sale) => targetIdSet.has(sale.id) && getSaleRemainingFiadoCents(sale) > 0)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
   if (targets.length === 0) {
     return [];
   }
 
-  const totalDebtCents = targets.reduce((sum, sale) => sum + sale.totalCents, 0);
+  const totalOpenCents = targets.reduce((sum, sale) => sum + getSaleRemainingFiadoCents(sale), 0);
+  const toApplyCents =
+    amountToSettleCents === undefined
+      ? totalOpenCents
+      : Math.min(totalOpenCents, Math.max(0, Math.trunc(amountToSettleCents)));
+
+  if (toApplyCents <= 0) {
+    return [];
+  }
+
   const changeInfo =
     paymentMethod === 'cash'
-      ? calculateChangeCents(totalDebtCents, amountPaidCents ?? totalDebtCents)
+      ? calculateChangeCents(toApplyCents, amountPaidCents ?? toApplyCents)
       : null;
 
-  return targets.map((sale, index) => {
-    const { debtorName: _debtor, amountPaidCents: _paid, changeCents: _change, ...baseSale } = sale;
-    const base: Sale = {
-      ...baseSale,
-      items: sale.items.map((line) => ({ ...line })),
-      paymentMethod,
-    };
+  const allocations: Array<{ sale: Sale; apply: number }> = [];
+  let left = toApplyCents;
+  for (const sale of targets) {
+    if (left <= 0) {
+      break;
+    }
+    const open = getSaleRemainingFiadoCents(sale);
+    const apply = Math.min(open, left);
+    if (apply > 0) {
+      allocations.push({ sale, apply });
+      left -= apply;
+    }
+  }
 
-    if (paymentMethod === 'cash') {
-      const isLast = index === targets.length - 1;
-      const changeCents = isLast ? (changeInfo?.changeCents ?? 0) : 0;
-      return {
-        ...base,
-        amountPaidCents: sale.totalCents + changeCents,
-        changeCents,
+  return allocations.map(({ sale, apply }, index) => {
+    const isLast = index === allocations.length - 1;
+    const cashChange = paymentMethod === 'cash' && isLast ? (changeInfo?.changeCents ?? 0) : 0;
+    const hadPriorPayments = Boolean(sale.fiadoPayments && sale.fiadoPayments.length > 0);
+
+    if (!hadPriorPayments && apply === sale.totalCents) {
+      const {
+        debtorName: _debtor,
+        fiadoPayments: _payments,
+        amountPaidCents: _paid,
+        changeCents: _change,
+        ...baseSale
+      } = sale;
+      const converted: Sale = {
+        ...baseSale,
+        items: sale.items.map((line) => ({ ...line })),
+        paymentMethod,
       };
+      if (paymentMethod === 'cash') {
+        converted.amountPaidCents = sale.totalCents + cashChange;
+        converted.changeCents = cashChange;
+      }
+      return converted;
     }
 
-    return base;
+    const existingPayments = (sale.fiadoPayments ?? []).map((p) => ({ ...p }));
+    const record: FiadoPaymentRecord = {
+      id: `fp-${sale.id}-${existingPayments.length + 1}`,
+      timestamp: settledAt,
+      paymentMethod,
+      amountCents: apply,
+      ...(paymentMethod === 'cash'
+        ? { amountPaidCents: apply + cashChange, changeCents: cashChange }
+        : {}),
+    };
+
+    return {
+      ...sale,
+      items: sale.items.map((line) => ({ ...line })),
+      fiadoPayments: [...existingPayments, record],
+    };
   });
 }
 
@@ -75,26 +138,39 @@ export function buildSaleSummaryReport(sales: readonly Sale[]): SaleSummaryRepor
 
   for (const sale of sales) {
     totalRevenueCents += sale.totalCents;
-    const methodBucket = byPaymentMethod[sale.paymentMethod];
-    methodBucket.count += 1;
-    methodBucket.totalCents += sale.totalCents;
 
     if (sale.paymentMethod === 'fiado') {
-      const displayName = sale.debtorName?.trim() || 'Não informado';
-      const normalizedKey = displayName.toLowerCase();
-      const existingDebtor = fiadoMap.get(normalizedKey);
-      if (existingDebtor) {
-        existingDebtor.orderCount += 1;
-        existingDebtor.totalCents += sale.totalCents;
-        existingDebtor.saleIds.push(sale.id);
-      } else {
-        fiadoMap.set(normalizedKey, {
-          debtorName: displayName,
-          orderCount: 1,
-          totalCents: sale.totalCents,
-          saleIds: [sale.id],
-        });
+      for (const payment of sale.fiadoPayments ?? []) {
+        const settledBucket = byPaymentMethod[payment.paymentMethod];
+        settledBucket.count += 1;
+        settledBucket.totalCents += payment.amountCents;
       }
+
+      const remaining = getSaleRemainingFiadoCents(sale);
+      if (remaining > 0) {
+        byPaymentMethod.fiado.count += 1;
+        byPaymentMethod.fiado.totalCents += remaining;
+
+        const displayName = sale.debtorName?.trim() || 'Não informado';
+        const normalizedKey = displayName.toLowerCase();
+        const existingDebtor = fiadoMap.get(normalizedKey);
+        if (existingDebtor) {
+          existingDebtor.orderCount += 1;
+          existingDebtor.totalCents += remaining;
+          existingDebtor.saleIds.push(sale.id);
+        } else {
+          fiadoMap.set(normalizedKey, {
+            debtorName: displayName,
+            orderCount: 1,
+            totalCents: remaining,
+            saleIds: [sale.id],
+          });
+        }
+      }
+    } else {
+      const methodBucket = byPaymentMethod[sale.paymentMethod];
+      methodBucket.count += 1;
+      methodBucket.totalCents += sale.totalCents;
     }
 
     for (const item of sale.items) {

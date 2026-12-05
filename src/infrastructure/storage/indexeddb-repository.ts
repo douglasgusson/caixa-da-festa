@@ -199,32 +199,35 @@ export class IndexedDBRepository implements IStorageRepository {
     );
   }
 
+  private cloneSale(sale: Sale): Sale {
+    return {
+      ...sale,
+      items: sale.items.map((line) => ({ ...line })),
+      ...(sale.fiadoPayments
+        ? { fiadoPayments: sale.fiadoPayments.map((payment) => ({ ...payment })) }
+        : {}),
+    };
+  }
+
   async getSales(): Promise<Sale[]> {
     return this.executeWithFallback(
       async (db) => {
         const items = await db.getAll('sales');
         this.memorySales.clear();
         for (const item of items) {
-          this.memorySales.set(item.id, {
-            ...item,
-            items: item.items.map((line) => ({ ...line })),
-          });
+          this.memorySales.set(item.id, this.cloneSale(item));
         }
         return items.sort((a, b) => b.timestamp - a.timestamp);
       },
       () =>
-        Array.from(this.memorySales.values(), (sale) => ({
-          ...sale,
-          items: sale.items.map((line) => ({ ...line })),
-        })).sort((a, b) => b.timestamp - a.timestamp),
+        Array.from(this.memorySales.values(), (sale) => this.cloneSale(sale)).sort(
+          (a, b) => b.timestamp - a.timestamp,
+        ),
     );
   }
 
   async addSale(sale: Sale): Promise<void> {
-    const cloned: Sale = {
-      ...sale,
-      items: sale.items.map((line) => ({ ...line })),
-    };
+    const cloned = this.cloneSale(sale);
     this.memorySales.set(cloned.id, cloned);
 
     await this.executeWithFallback(
@@ -240,10 +243,7 @@ export class IndexedDBRepository implements IStorageRepository {
       return;
     }
 
-    const cloned = sales.map((sale) => ({
-      ...sale,
-      items: sale.items.map((line) => ({ ...line })),
-    }));
+    const cloned = sales.map((sale) => this.cloneSale(sale));
 
     for (const sale of cloned) {
       this.memorySales.set(sale.id, sale);

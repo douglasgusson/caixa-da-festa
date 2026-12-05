@@ -44,11 +44,13 @@ function openSettleFiadoDialog(
   const availableMethods: readonly SettledPaymentMethod[] =
     configuredNonFiado.length > 0 ? configuredNonFiado : SETTLED_PAYMENT_METHODS;
 
-  const quickCashAmounts = suggestCashAmountsCents(debtor.totalCents);
   let selectedMethod: SettledPaymentMethod = availableMethods[0];
+  let amountToSettleText = formatCentsToInput(debtor.totalCents);
   let amountPaidText = formatCentsToInput(debtor.totalCents);
   let selectedQuickKey: string | null = 'exact';
   let submitting = false;
+
+  const halfCents = debtor.totalCents >= 200 ? Math.floor(debtor.totalCents / 2) : null;
 
   const activeMethodClass =
     'flex items-center justify-center gap-2 rounded-2xl border px-3 py-3 text-sm font-semibold transition-colors border-primary bg-primary-container text-on-primary-container';
@@ -75,40 +77,103 @@ function openSettleFiadoDialog(
     )
     .join('');
 
-  const quickChips = quickCashAmounts.map((cents) => {
-    const key = String(cents);
+  const renderCashChipsHtml = (targetCents: number): string => {
+    const safeTarget = Math.max(0, targetCents);
+    const suggested = suggestCashAmountsCents(safeTarget);
+    const chips = suggested
+      .map((cents) => {
+        const key = String(cents);
+        const isSelected = selectedQuickKey === key;
+        return `
+          <button
+            type="button"
+            data-settle-quick-cash="${cents}"
+            data-settle-quick-key="${key}"
+            aria-pressed="${isSelected ? 'true' : 'false'}"
+            class="${isSelected ? activeQuickClass : inactiveQuickClass}"
+          >
+            ${formatCentsCompactBRL(cents)}
+          </button>
+        `;
+      })
+      .join('');
+
     return `
       <button
         type="button"
-        data-settle-quick-cash="${cents}"
-        data-settle-quick-key="${key}"
-        aria-pressed="false"
-        class="${inactiveQuickClass}"
+        data-settle-quick-cash="${safeTarget}"
+        data-settle-quick-key="exact"
+        aria-pressed="${selectedQuickKey === 'exact' ? 'true' : 'false'}"
+        class="${selectedQuickKey === 'exact' ? activeQuickClass : inactiveQuickClass}"
       >
-        ${formatCentsCompactBRL(cents)}
+        Exato
       </button>
+      ${chips}
     `;
-  }).join('');
+  };
 
   host.innerHTML = `
     <md-dialog id="settle-fiado-dialog">
       <div slot="headline" class="flex items-center justify-between gap-2 text-lg font-bold text-on-surface">
-        <span>Quitar Fiado</span>
+        <span>Receber Fiado</span>
         <span class="shrink-0 rounded-full bg-primary-container px-3 py-0.5 text-sm font-bold text-on-primary-container">
           ${formatCentsToBRL(debtor.totalCents)}
         </span>
       </div>
-      <div slot="content" class="flex flex-col gap-4">
+      <div slot="content" class="flex flex-col gap-3.5">
         <div class="rounded-2xl bg-surface-container-low px-3.5 py-2.5">
           <p class="truncate text-sm font-bold text-on-surface">${escapeHtml(debtor.debtorName)}</p>
           <p class="text-xs text-on-surface-variant">
-            ${debtor.orderCount === 1 ? '1 pedido pendente' : `${debtor.orderCount} pedidos pendentes`}
+            ${debtor.orderCount === 1 ? '1 pedido em aberto' : `${debtor.orderCount} pedidos em aberto`} •
+            Em aberto: <span class="font-semibold text-on-surface">${formatCentsToBRL(debtor.totalCents)}</span>
           </p>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+              Quanto vai pagar agora?
+            </span>
+            <div class="flex gap-1.5">
+              ${
+                halfCents !== null
+                  ? `<button
+                      type="button"
+                      data-settle-preset="${halfCents}"
+                      class="rounded-full border border-outline-variant bg-surface-container-low px-2.5 py-1 text-[11px] font-semibold text-on-surface"
+                    >
+                      50% (${formatCentsCompactBRL(halfCents)})
+                    </button>`
+                  : ''
+              }
+              <button
+                type="button"
+                data-settle-preset="${debtor.totalCents}"
+                class="rounded-full border border-primary bg-primary-container px-2.5 py-1 text-[11px] font-semibold text-on-primary-container"
+              >
+                Total (${formatCentsCompactBRL(debtor.totalCents)})
+              </button>
+            </div>
+          </div>
+
+          <md-outlined-text-field
+            id="settle-amount-input"
+            label="Valor a pagar agora (R$)"
+            inputmode="decimal"
+            value="${escapeHtml(amountToSettleText)}"
+          ></md-outlined-text-field>
+
+          <div
+            id="settle-debt-status"
+            class="flex items-center justify-between rounded-2xl bg-surface-container px-3.5 py-2 text-xs font-semibold text-on-surface-variant"
+          >
+            <span>Quitação total</span>
+          </div>
         </div>
 
         <div>
           <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-            Converter para
+            Forma de Pagamento
           </p>
           <div class="grid ${availableMethods.length === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-2">
             ${methodButtons}
@@ -120,17 +185,8 @@ function openSettleFiadoDialog(
             <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
               Atalhos de Valor Recebido
             </p>
-            <div class="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                data-settle-quick-cash="${debtor.totalCents}"
-                data-settle-quick-key="exact"
-                aria-pressed="true"
-                class="${activeQuickClass}"
-              >
-                Exato
-              </button>
-              ${quickChips}
+            <div id="settle-cash-chips" class="flex flex-wrap gap-1.5">
+              ${renderCashChipsHtml(debtor.totalCents)}
             </div>
           </div>
 
@@ -143,16 +199,15 @@ function openSettleFiadoDialog(
 
           <div
             id="settle-cash-banner"
-            class="flex items-center justify-between rounded-2xl bg-primary-container px-4 py-3 text-sm font-bold text-on-primary-container"
+            class="flex items-center justify-between rounded-2xl bg-surface-container px-4 py-2.5 text-xs font-semibold text-on-surface-variant"
           >
-            <span>Troco</span>
-            <span class="text-base">${formatCentsToBRL(0)}</span>
+            <span>Valor exato</span><span>Sem troco</span>
           </div>
         </div>
       </div>
       <div slot="actions" class="flex items-center justify-end gap-2">
         <md-text-button id="settle-cancel-btn">Cancelar</md-text-button>
-        <md-filled-button id="settle-confirm-btn">Confirmar Pagamento</md-filled-button>
+        <md-filled-button id="settle-confirm-btn">Quitar • ${formatCentsToBRL(debtor.totalCents)}</md-filled-button>
       </div>
     </md-dialog>
   `;
@@ -160,42 +215,133 @@ function openSettleFiadoDialog(
   const dialog = host.querySelector<MdDialogElement>('#settle-fiado-dialog');
   const confirmBtn = host.querySelector<HTMLElement & { disabled: boolean }>('#settle-confirm-btn');
   const cancelBtn = host.querySelector<HTMLElement>('#settle-cancel-btn');
+  const settleAmountInput = host.querySelector<MdTextFieldElement>('#settle-amount-input');
+  const debtStatusEl = host.querySelector<HTMLElement>('#settle-debt-status');
   const cashInput = host.querySelector<MdTextFieldElement>('#settle-cash-input');
+  const cashChipsWrap = host.querySelector<HTMLElement>('#settle-cash-chips');
   const cashBanner = host.querySelector<HTMLElement>('#settle-cash-banner');
   const cashSection = host.querySelector<HTMLElement>('#settle-cash-section');
   const methodBtns = host.querySelectorAll<HTMLButtonElement>('[data-settle-method]');
-  const quickBtns = host.querySelectorAll<HTMLButtonElement>('[data-settle-quick-cash]');
 
-  const updateFeedback = (): void => {
-    const parsed = parseBRLInputToCents(amountPaidText);
-    const calc = calculateChangeCents(debtor.totalCents, parsed ?? 0);
-    if (cashBanner) {
-      const ok = parsed !== null && calc.sufficient;
-      cashBanner.className = `flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-bold ${
-        ok
-          ? 'bg-primary-container text-on-primary-container'
-          : 'bg-error-container text-on-error-container'
-      }`;
-      const label = parsed === null ? 'Informe o valor' : calc.sufficient ? 'Troco' : 'Faltam';
-      const val =
-        parsed === null
-          ? '—'
-          : formatCentsToBRL(calc.sufficient ? calc.changeCents : calc.missingCents);
-      cashBanner.innerHTML = `<span>${label}</span><span class="text-base">${val}</span>`;
+  const getValidSettleCents = (): number | null => {
+    const parsed = parseBRLInputToCents(amountToSettleText);
+    if (parsed === null || parsed <= 0 || parsed > debtor.totalCents) {
+      return null;
     }
-    if (confirmBtn) {
-      confirmBtn.disabled =
-        submitting || (selectedMethod === 'cash' && (parsed === null || !calc.sufficient));
-    }
+    return parsed;
   };
 
-  const updateQuickHighlights = (): void => {
+  const bindCashChips = (): void => {
+    const quickBtns = host.querySelectorAll<HTMLButtonElement>('[data-settle-quick-cash]');
     quickBtns.forEach((btn) => {
-      const isSelected = (btn.dataset.settleQuickKey ?? null) === selectedQuickKey;
-      btn.className = isSelected ? activeQuickClass : inactiveQuickClass;
-      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        const cents = Number.parseInt(btn.dataset.settleQuickCash ?? '0', 10);
+        selectedQuickKey = btn.dataset.settleQuickKey ?? null;
+        amountPaidText = formatCentsToInput(cents);
+        if (cashInput) {
+          cashInput.value = amountPaidText;
+        }
+        quickBtns.forEach((candidate) => {
+          const isSelected = (candidate.dataset.settleQuickKey ?? null) === selectedQuickKey;
+          candidate.className = isSelected ? activeQuickClass : inactiveQuickClass;
+          candidate.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        });
+        updateFeedback();
+      });
     });
   };
+
+  const refreshCashChipsForTarget = (targetCents: number): void => {
+    if (selectedQuickKey === 'exact') {
+      amountPaidText = formatCentsToInput(targetCents);
+      if (cashInput) {
+        cashInput.value = amountPaidText;
+      }
+    }
+    if (cashChipsWrap) {
+      cashChipsWrap.innerHTML = renderCashChipsHtml(targetCents);
+      bindCashChips();
+    }
+  };
+
+  const updateFeedback = (): void => {
+    const settleCents = getValidSettleCents();
+
+    if (debtStatusEl) {
+      if (settleCents === null) {
+        debtStatusEl.className =
+          'flex items-center justify-between rounded-2xl bg-error-container px-3.5 py-2 text-xs font-semibold text-on-error-container';
+        debtStatusEl.innerHTML = `<span>Informe entre R$ 0,01 e ${formatCentsToBRL(debtor.totalCents)}</span>`;
+      } else if (settleCents === debtor.totalCents) {
+        debtStatusEl.className =
+          'flex items-center justify-between rounded-2xl bg-primary-container/60 px-3.5 py-2 text-xs font-semibold text-on-primary-container';
+        debtStatusEl.innerHTML = '<span>Quitação total</span><span>Restará R$ 0,00</span>';
+      } else {
+        const remaining = debtor.totalCents - settleCents;
+        debtStatusEl.className =
+          'flex items-center justify-between rounded-2xl bg-secondary-container px-3.5 py-2 text-xs font-semibold text-on-secondary-container';
+        debtStatusEl.innerHTML = `<span>Abatimento parcial</span><span>Restará ${formatCentsToBRL(remaining)}</span>`;
+      }
+    }
+
+    const effectiveTarget = settleCents ?? 0;
+    const parsedPaid = parseBRLInputToCents(amountPaidText);
+    const calc = calculateChangeCents(effectiveTarget, parsedPaid ?? 0);
+
+    if (cashBanner) {
+      if (parsedPaid === null) {
+        cashBanner.className =
+          'flex items-center justify-between rounded-2xl bg-error-container px-4 py-3 text-sm font-bold text-on-error-container';
+        cashBanner.innerHTML = '<span>Informe o valor recebido</span><span class="text-base">—</span>';
+      } else if (!calc.sufficient) {
+        cashBanner.className =
+          'flex items-center justify-between rounded-2xl bg-error-container px-4 py-3 text-sm font-bold text-on-error-container';
+        cashBanner.innerHTML = `<span>Faltam</span><span class="text-lg font-extrabold">${formatCentsToBRL(calc.missingCents)}</span>`;
+      } else if (calc.changeCents > 0) {
+        cashBanner.className =
+          'flex items-center justify-between rounded-2xl bg-primary-container px-4 py-3 text-on-primary-container';
+        cashBanner.innerHTML = `<span class="text-sm font-bold uppercase tracking-wide">Troco</span><span class="text-xl font-extrabold">${formatCentsToBRL(calc.changeCents)}</span>`;
+      } else {
+        cashBanner.className =
+          'flex items-center justify-between rounded-2xl bg-surface-container px-4 py-2.5 text-xs font-semibold text-on-surface-variant';
+        cashBanner.innerHTML = '<span>Valor exato</span><span>Sem troco</span>';
+      }
+    }
+
+    if (confirmBtn) {
+      const cashInvalid =
+        selectedMethod === 'cash' && (parsedPaid === null || !calc.sufficient);
+      confirmBtn.disabled = submitting || settleCents === null || cashInvalid;
+      if (settleCents === null) {
+        confirmBtn.textContent = 'Confirmar Pagamento';
+      } else if (settleCents < debtor.totalCents) {
+        confirmBtn.textContent = `Abater • ${formatCentsToBRL(settleCents)}`;
+      } else {
+        confirmBtn.textContent = `Quitar • ${formatCentsToBRL(settleCents)}`;
+      }
+    }
+  };
+
+  host.querySelectorAll<HTMLButtonElement>('[data-settle-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cents = Number.parseInt(btn.dataset.settlePreset ?? '0', 10);
+      amountToSettleText = formatCentsToInput(cents);
+      if (settleAmountInput) {
+        settleAmountInput.value = amountToSettleText;
+      }
+      refreshCashChipsForTarget(cents);
+      updateFeedback();
+    });
+  });
+
+  settleAmountInput?.addEventListener('input', () => {
+    amountToSettleText = settleAmountInput.value;
+    const valid = getValidSettleCents();
+    if (valid !== null) {
+      refreshCashChipsForTarget(valid);
+    }
+    updateFeedback();
+  });
 
   methodBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -211,51 +357,58 @@ function openSettleFiadoDialog(
     });
   });
 
-  quickBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const cents = Number.parseInt(btn.dataset.settleQuickCash ?? '0', 10);
-      selectedQuickKey = btn.dataset.settleQuickKey ?? null;
-      amountPaidText = formatCentsToInput(cents);
-      if (cashInput) {
-        cashInput.value = amountPaidText;
-      }
-      updateQuickHighlights();
-      updateFeedback();
-    });
-  });
+  bindCashChips();
 
   cashInput?.addEventListener('input', () => {
     amountPaidText = cashInput.value;
     const parsed = parseBRLInputToCents(amountPaidText);
-    if (parsed === debtor.totalCents) {
+    const target = getValidSettleCents() ?? debtor.totalCents;
+    const suggested = suggestCashAmountsCents(target);
+    if (parsed === target) {
       selectedQuickKey = 'exact';
-    } else if (parsed !== null && quickCashAmounts.includes(parsed)) {
+    } else if (parsed !== null && suggested.includes(parsed)) {
       selectedQuickKey = String(parsed);
     } else {
       selectedQuickKey = null;
     }
-    updateQuickHighlights();
+    host.querySelectorAll<HTMLButtonElement>('[data-settle-quick-cash]').forEach((btn) => {
+      const isSelected = (btn.dataset.settleQuickKey ?? null) === selectedQuickKey;
+      btn.className = isSelected ? activeQuickClass : inactiveQuickClass;
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    });
     updateFeedback();
   });
 
   const confirmSettlement = async (): Promise<void> => {
-    if (submitting || confirmBtn?.disabled) {
+    const settleCents = getValidSettleCents();
+    if (submitting || confirmBtn?.disabled || settleCents === null) {
       return;
     }
     submitting = true;
+    updateFeedback();
     const paid =
-      selectedMethod === 'cash' ? (parseBRLInputToCents(amountPaidText) ?? debtor.totalCents) : undefined;
+      selectedMethod === 'cash' ? (parseBRLInputToCents(amountPaidText) ?? settleCents) : undefined;
     const ok = await controller.settleFiadoDebt(
       debtor.debtorName,
       debtor.saleIds,
       selectedMethod,
       paid,
+      settleCents,
     );
     submitting = false;
     if (ok) {
       dialog?.close();
+    } else {
+      updateFeedback();
     }
   };
+
+  settleAmountInput?.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void confirmSettlement();
+    }
+  });
 
   cashInput?.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key === 'Enter') {
@@ -357,7 +510,7 @@ export function renderReportView(
                       </p>
                     </div>
                     <md-filled-tonal-button data-settle-fiado="${idx}" class="shrink-0">
-                      Quitar
+                      Receber
                     </md-filled-tonal-button>
                   </div>
                 `,

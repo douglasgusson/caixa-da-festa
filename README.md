@@ -11,7 +11,7 @@ Aplicação web progressiva (**PWA**) **local-first** e **offline-first**, proje
 - **Zero Backend & Fallback em RAM:** persistência local no **IndexedDB** (`idb`) com fallback automático para memória RAM caso o navegador restrinja a cota de armazenamento.
 - **Compartilhamento entre Voluntários:** sincronização de identidade, tema, meios de pagamento habilitados e catálogo via link comprimido na URL (`#import=...` com `lz-string`) ou arquivo `.json` (incluindo a logo e compatível com File Handling API / `launchQueue`).
 - **Histórico de Vendas & Estorno:** tela **Vendas** no menu (`⋮`) exibindo todos os pedidos realizados em ordem cronológica com filtro por meio de pagamento e opção **Estornar / Remover** (com confirmação e proteção por PIN, quando configurado) para corrigir lançamentos errados ou devoluções de produtos/fichas.
-- **Fechamento de Caixa & WhatsApp:** resumo de faturamento, quebra por meio de pagamento, ranking de itens vendidos, relação **Fiado — A Receber** por pessoa com botão **Quitar** para converter a dívida em pagamento (`Dinheiro`, `Pix`, `Débito` ou `Crédito`) antes de fechar o caixa, compartilhamento formatado para WhatsApp e limpeza de vendas protegida por PIN de 4 dígitos.
+- **Fechamento de Caixa & WhatsApp:** resumo de faturamento, quebra por meio de pagamento, ranking de itens vendidos, relação **Fiado — A Receber** por pessoa com botão **Receber** para abater parcialmente ou quitar a dívida (`Dinheiro`, `Pix`, `Débito` ou `Crédito`) antes de fechar o caixa, compartilhamento formatado para WhatsApp e limpeza de vendas protegida por PIN de 4 dígitos.
 - **PWA Offline & Atualização Segura:** Service Worker configurado com `registerType: 'prompt'` para evitar recarregamentos durante o atendimento.
 
 ## Stack Tecnológica

@@ -124,6 +124,15 @@ export interface CartItem {
   quantity: number;
 }
 
+export interface FiadoPaymentRecord {
+  id: string;
+  timestamp: number;
+  paymentMethod: SettledPaymentMethod;
+  amountCents: number;
+  amountPaidCents?: number;
+  changeCents?: number;
+}
+
 export interface Sale {
   id: string;
   timestamp: number;
@@ -132,7 +141,8 @@ export interface Sale {
   paymentMethod: PaymentMethod;
   amountPaidCents?: number;
   changeCents?: number;
-  debtorName?: string;      // Nome da pessoa que ficou devendo (quando paymentMethod === 'fiado')
+  debtorName?: string;                  // Nome da pessoa que ficou devendo (quando paymentMethod === 'fiado')
+  fiadoPayments?: FiadoPaymentRecord[]; // Abatimentos parciais ou quitações no fiado
 }
 
 export interface SharePayload {
@@ -195,7 +205,7 @@ export interface IStorageRepository {
 - **`cart.ts`**: Funções imutáveis para manipular o carrinho (`addItem`, `decrementItem`, `removeItem`, `clearCart`, `calculateCartTotalCents`, `calculateTotalItems`, `calculateChangeCents`).
 - **`report-aggregator.ts`**:
   - `buildSaleSummaryReport(sales: Sale[]): SaleSummaryReport` — consolida faturamento total, contagem/valor/percentual por `PaymentMethod`, ranking ordenado por quantidade vendida e relação consolidada de devedores do `Fiado` (`fiadoDebtors` com `saleIds`).
-  - `settleFiadoSales(...)` — converte vendas fiado selecionadas em pagamento quitado (`Dinheiro`, `Pix`, `Débito` ou `Crédito`), removendo `debtorName` e preservando troco quando em dinheiro.
+  - `settleFiadoSales(...)` — aplica recebimento total ou parcial (`amountToSettleCents`) em ordem FIFO sobre vendas fiado selecionadas, convertendo ou registrando `FiadoPaymentRecord` com preservação de troco quando em dinheiro.
   - `formatWhatsAppReport(config: AppConfig, report: SaleSummaryReport, generatedAt?: Date): string` — gera texto limpo e estruturado para prestação de contas via WhatsApp (incluindo a seção **Fiado (A Receber)** quando houver vendas fiado).
 - **`validators.ts`**: Valida estrutura de `SharePayload` importado (garantindo integridade antes de sobrescrever o banco), formato de PIN (4 dígitos numéricos), meios de pagamento habilitados (mínimo 1 meio válido) e dados de produto (`name` não vazio, `priceCents > 0`).
 - **`sample-event.ts`**: Retorna configuração padrão ("Paróquia São José" / "Festa do Padroeiro") e 8 produtos típicos pré-cadastrados para teste rápido em 1 clique.
@@ -234,7 +244,7 @@ export interface IStorageRepository {
 - **`sales-view.ts` (Histórico de Vendas):**
   - Lista cronológica (mais recentes primeiro) com resumo de quantidade/total, filtros por forma de pagamento (`Todas`, `Dinheiro`, `Pix`, `Débito`, `Crédito`, `Fiado`), itens de cada pedido, troco/devedor e ação **Estornar / Remover** com diálogo de confirmação (protegido por PIN quando configurado) para vendas lançadas por engano ou devoluções.
 - **`report-view.ts` (Fechamento):**
-  - Cards de faturamento total, quebra por método de pagamento, ranking de itens vendidos, lista **Fiado — A Receber** com ação **Quitar** (modal M3 para converter o fiado em `Dinheiro`, `Pix`, `Débito` ou `Crédito`, com cálculo de troco), botão **"Compartilhar no WhatsApp"** (`navigator.share` com fallback `https://wa.me/?text=...`) e **"Zerar Vendas"** (protegido por PIN).
+  - Cards de faturamento total, quebra por método de pagamento, ranking de itens vendidos, lista **Fiado — A Receber** com ação **Receber** (modal M3 para quitação total ou abatimento parcial em `Dinheiro`, `Pix`, `Débito` ou `Crédito`, com cálculo de troco), botão **"Compartilhar no WhatsApp"** (`navigator.share` com fallback `https://wa.me/?text=...`) e **"Zerar Vendas"** (protegido por PIN).
 - **`admin-view.ts` (Gestão):**
   - Bloqueio por `adminPin` (quando configurado).
   - Lista de produtos com switch rápido de **Esgotado** em 1 toque, cadastro/edição/exclusão de itens, edição da identidade/tema/logo (com preview ao vivo antes de salvar), switches para habilitar/desabilitar meios de pagamento (exigindo ao menos 1 ativo) e botões de **Copiar Link de Importação** e **Exportar `.json`** (propagando também os meios de pagamento habilitados).

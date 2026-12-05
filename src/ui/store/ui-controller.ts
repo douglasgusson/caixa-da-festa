@@ -8,7 +8,7 @@ import {
 } from '../../domain/cart';
 import { formatCentsToBRL } from '../../domain/currency';
 import type { IStorageRepository } from '../../domain/ports';
-import { settleFiadoSales } from '../../domain/report-aggregator';
+import { getSaleRemainingFiadoCents, settleFiadoSales } from '../../domain/report-aggregator';
 import { createSampleEvent } from '../../domain/sample-event';
 import {
   PAYMENT_METHOD_LABELS,
@@ -356,29 +356,47 @@ export class UIController {
     saleIds: readonly string[],
     paymentMethod: SettledPaymentMethod,
     amountPaidCents?: number,
+    amountToSettleCents?: number,
   ): Promise<boolean> {
     const targetIdSet = new Set(saleIds);
     const targets = this.state.sales.filter(
-      (sale) => targetIdSet.has(sale.id) && sale.paymentMethod === 'fiado',
+      (sale) => targetIdSet.has(sale.id) && getSaleRemainingFiadoCents(sale) > 0,
     );
     if (targets.length === 0) {
       return false;
     }
 
-    const totalDebtCents = targets.reduce((sum, sale) => sum + sale.totalCents, 0);
+    const totalOpenCents = targets.reduce((sum, sale) => sum + getSaleRemainingFiadoCents(sale), 0);
+    const toSettleCents =
+      amountToSettleCents === undefined ? totalOpenCents : Math.trunc(amountToSettleCents);
+
+    if (toSettleCents <= 0 || toSettleCents > totalOpenCents) {
+      this.showToast(
+        `Informe um valor entre R$ 0,01 e ${formatCentsToBRL(totalOpenCents)}.`,
+        'error',
+      );
+      return false;
+    }
+
     let changeCents = 0;
 
     if (paymentMethod === 'cash') {
-      const paid = amountPaidCents ?? totalDebtCents;
-      const calc = calculateChangeCents(totalDebtCents, paid);
+      const paid = amountPaidCents ?? toSettleCents;
+      const calc = calculateChangeCents(toSettleCents, paid);
       if (!calc.sufficient) {
-        this.showToast(`Faltam ${formatCentsToBRL(calc.missingCents)} para quitar.`, 'error');
+        this.showToast(`Faltam ${formatCentsToBRL(calc.missingCents)} para receber.`, 'error');
         return false;
       }
       changeCents = calc.changeCents;
     }
 
-    const updatedSales = settleFiadoSales(this.state.sales, saleIds, paymentMethod, amountPaidCents);
+    const updatedSales = settleFiadoSales(
+      this.state.sales,
+      saleIds,
+      paymentMethod,
+      amountPaidCents,
+      toSettleCents,
+    );
     await this.repository.updateSales(updatedSales);
     const sales = await this.repository.getSales();
 
@@ -391,10 +409,19 @@ export class UIController {
       paymentMethod === 'cash' && changeCents > 0
         ? ` • Troco: ${formatCentsToBRL(changeCents)}`
         : '';
-    this.showToast(
-      `Fiado de ${debtorName} quitado em ${PAYMENT_METHOD_LABELS[paymentMethod]} (${formatCentsToBRL(totalDebtCents)})${changeSuffix}`,
-      'success',
-    );
+    const remainingCents = totalOpenCents - toSettleCents;
+
+    if (remainingCents === 0) {
+      this.showToast(
+        `Fiado de ${debtorName} quitado em ${PAYMENT_METHOD_LABELS[paymentMethod]} (${formatCentsToBRL(toSettleCents)})${changeSuffix}`,
+        'success',
+      );
+    } else {
+      this.showToast(
+        `Abatido ${formatCentsToBRL(toSettleCents)} do fiado de ${debtorName} • Restam ${formatCentsToBRL(remainingCents)}${changeSuffix}`,
+        'success',
+      );
+    }
     return true;
   }
 
