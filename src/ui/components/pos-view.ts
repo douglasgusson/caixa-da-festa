@@ -120,47 +120,49 @@ export function renderPosView(
 
   container.innerHTML = `
     <div class="flex flex-col pb-36">
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         ${productCards}
       </div>
     </div>
 
     <!-- Thumb-zone bottom dock anchored at bottom of viewport -->
     <div
-      class="fixed bottom-0 left-0 right-0 z-20 mx-auto max-w-2xl border-t border-outline-variant/60 bg-surface-container/95 px-3 pt-2 pb-[calc(10px+env(safe-area-inset-bottom,0px))] backdrop-blur-md"
+      class="fixed bottom-0 left-0 right-0 z-20 border-t border-outline-variant/60 bg-surface-container/95 backdrop-blur-md"
     >
-      <div class="no-scrollbar mb-2 flex gap-2 overflow-x-auto pb-0.5">
-        ${categoryChips}
-      </div>
-
-      <div class="flex items-center justify-between gap-2 rounded-2xl bg-surface-container-highest px-3 py-2 shadow-sm">
-        <div class="flex min-w-0 items-center gap-2">
-          ${
-            totalItems > 0
-              ? `<button
-                  type="button"
-                  id="pos-clear-cart-btn"
-                  aria-label="Limpar carrinho"
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant active:scale-95"
-                >
-                  <span class="material-symbols-outlined text-[20px]">delete_sweep</span>
-                </button>`
-              : `<span class="material-symbols-outlined text-on-surface-variant">shopping_basket</span>`
-          }
-          <div class="min-w-0">
-            <p class="text-[11px] font-medium text-on-surface-variant">
-              ${totalItems === 0 ? 'Carrinho vazio' : `${totalItems} ${totalItems === 1 ? 'item' : 'itens'}`}
-            </p>
-            <p class="truncate text-base font-bold text-on-surface">
-              ${formatCentsToBRL(totalCents)}
-            </p>
-          </div>
+      <div class="mx-auto max-w-6xl px-3 pt-2 pb-[calc(10px+env(safe-area-inset-bottom,0px))] sm:px-5">
+        <div class="no-scrollbar mb-2 flex gap-2 overflow-x-auto pb-0.5">
+          ${categoryChips}
         </div>
 
-        <md-filled-button id="pos-checkout-btn" ${totalItems === 0 ? 'disabled' : ''}>
-          <span slot="icon" class="material-symbols-outlined text-[18px]">point_of_sale</span>
-          Cobrar
-        </md-filled-button>
+        <div class="flex items-center justify-between gap-2 rounded-2xl bg-surface-container-highest px-3 py-2 shadow-sm">
+          <div class="flex min-w-0 items-center gap-2">
+            ${
+              totalItems > 0
+                ? `<button
+                    type="button"
+                    id="pos-clear-cart-btn"
+                    aria-label="Limpar carrinho"
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant active:scale-95"
+                  >
+                    <span class="material-symbols-outlined text-[20px]">delete_sweep</span>
+                  </button>`
+                : `<span class="material-symbols-outlined text-on-surface-variant">shopping_basket</span>`
+            }
+            <div class="min-w-0">
+              <p class="text-[11px] font-medium text-on-surface-variant">
+                ${totalItems === 0 ? 'Carrinho vazio' : `${totalItems} ${totalItems === 1 ? 'item' : 'itens'}`}
+              </p>
+              <p class="truncate text-base font-bold text-on-surface">
+                ${formatCentsToBRL(totalCents)}
+              </p>
+            </div>
+          </div>
+
+          <md-filled-button id="pos-checkout-btn" ${totalItems === 0 ? 'disabled' : ''}>
+            <span slot="icon" class="material-symbols-outlined text-[18px]">point_of_sale</span>
+            Cobrar
+          </md-filled-button>
+        </div>
       </div>
     </div>
   `;

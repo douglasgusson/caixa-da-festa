@@ -69,7 +69,7 @@ export class OnboardingWizard {
 
   private renderMenu(container: HTMLElement, state: UIState, controller: UIController): void {
     container.innerHTML = `
-      <div class="mx-auto flex max-w-md flex-col gap-5 py-4">
+      <div class="mx-auto flex max-w-lg flex-col gap-5 py-4">
         <div class="rounded-3xl bg-primary-container p-6 text-on-primary-container">
           <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-on-primary">
             <span class="material-symbols-outlined text-2xl">storefront</span>
@@ -335,7 +335,7 @@ export class OnboardingWizard {
     }
 
     container.innerHTML = `
-      <div class="mx-auto flex max-w-md flex-col gap-4 py-2">
+      <div class="mx-auto flex max-w-lg flex-col gap-4 py-2">
         <div class="flex items-center justify-between">
           <md-text-button id="ob-back-btn">Voltar</md-text-button>
           <span class="text-xs font-semibold text-on-surface-variant">Etapa ${this.step} de 3</span>
@@ -573,7 +573,7 @@ export class OnboardingWizard {
       : '';
 
     container.innerHTML = `
-      <div class="mx-auto flex max-w-md flex-col gap-4 py-2">
+      <div class="mx-auto flex max-w-lg flex-col gap-4 py-2">
         <div class="flex items-center justify-between">
           <md-text-button id="ob-import-back-btn">Voltar</md-text-button>
           <span class="text-xs font-semibold text-on-surface-variant">Importar Catálogo</span>

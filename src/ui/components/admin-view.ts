@@ -258,7 +258,7 @@ export class AdminView {
           </md-filled-button>
         </div>
 
-        <div class="flex flex-col gap-2.5">
+        <div class="grid grid-cols-1 gap-2.5 md:grid-cols-2">
           ${productRows}
         </div>
       </div>
@@ -453,7 +453,7 @@ export class AdminView {
     }).join('');
 
     body.innerHTML = `
-      <div class="flex flex-col gap-4 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+      <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
         <md-outlined-text-field
           id="cfg-org-input"
           label="Igreja ou Instituição"
@@ -555,7 +555,7 @@ export class AdminView {
           <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
             Meios de Pagamento Habilitados
           </p>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
             ${paymentSwitchesHtml}
           </div>
         </div>
@@ -781,7 +781,7 @@ export class AdminView {
       : '';
 
     body.innerHTML = `
-      <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
         <section class="flex flex-col gap-2.5 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
           <h3 class="text-sm font-bold uppercase tracking-wide text-on-surface-variant">
             Enviar para Voluntários

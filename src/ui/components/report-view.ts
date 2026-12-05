@@ -365,27 +365,29 @@ export function renderReportView(
         </div>
       </div>
 
-      <section class="rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
-        <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-on-surface-variant">
-          Por Forma de Pagamento
-        </h2>
-        <div class="space-y-3">
-          ${paymentRows}
-        </div>
-      </section>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section class="rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+          <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-on-surface-variant">
+            Por Forma de Pagamento
+          </h2>
+          <div class="space-y-3">
+            ${paymentRows}
+          </div>
+        </section>
 
-      <section class="rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
-        <h2 class="mb-2 text-sm font-bold uppercase tracking-wide text-on-surface-variant">
-          Ranking de Produtos
-        </h2>
-        <div>
-          ${rankingRows}
-        </div>
-      </section>
+        <section class="rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+          <h2 class="mb-2 text-sm font-bold uppercase tracking-wide text-on-surface-variant">
+            Ranking de Produtos
+          </h2>
+          <div>
+            ${rankingRows}
+          </div>
+        </section>
+      </div>
 
       ${fiadoSection}
 
-      <div class="flex flex-col gap-2.5">
+      <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
         <md-filled-button id="report-whatsapp-btn">
           <span slot="icon" class="material-symbols-outlined text-[18px]">share</span>
           Compartilhar no WhatsApp

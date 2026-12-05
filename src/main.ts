@@ -142,7 +142,7 @@ function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIContr
     : '';
 
   headerEl.innerHTML = `
-    <div class="mx-auto flex h-14 max-w-2xl items-center justify-between gap-2 px-3">
+    <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:px-5">
       ${leftContent}
 
       <div class="flex shrink-0 items-center gap-0.5">
@@ -329,7 +329,7 @@ function bootstrap(): void {
         class="sticky top-0 z-30 border-b border-outline-variant/50 bg-surface/95 backdrop-blur-md"
       ></header>
 
-      <main class="mx-auto w-full max-w-2xl flex-1 px-3 pt-3 pb-6">
+      <main class="mx-auto w-full max-w-6xl flex-1 px-3 pt-3 pb-6 sm:px-5">
         <div id="app-banners"></div>
         <div id="app-main"></div>
       </main>

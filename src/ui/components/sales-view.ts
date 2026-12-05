@@ -165,7 +165,7 @@ export class SalesView {
           ${filterChipsHtml}
         </div>
 
-        <div class="flex flex-col gap-3">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           ${salesListHtml}
         </div>
       </div>
