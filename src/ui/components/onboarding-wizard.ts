@@ -1,5 +1,12 @@
 import { formatCentsToBRL, parseBRLInputToCents } from '../../domain/currency';
-import { THEME_PRESETS, type Product, type SharePayload } from '../../domain/types';
+import {
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
+  THEME_PRESETS,
+  type PaymentMethod,
+  type Product,
+  type SharePayload,
+} from '../../domain/types';
 import { applyM3Theme, processLogoImage } from '../../infrastructure/theme/m3-theme-manager';
 import { escapeHtml, type UIController, type UIState } from '../store/ui-controller';
 
@@ -7,6 +14,18 @@ type OnboardingMode = 'menu' | 'create' | 'import';
 
 type MdTextFieldElement = HTMLElement & {
   value: string;
+};
+
+type MdSwitchElement = HTMLElement & {
+  selected: boolean;
+};
+
+const PAYMENT_ICONS: Record<PaymentMethod, string> = {
+  cash: 'payments',
+  pix: 'qr_code_2',
+  debit: 'credit_card',
+  credit: 'credit_score',
+  fiado: 'receipt_long',
 };
 
 interface DraftProduct {
@@ -30,6 +49,7 @@ export class OnboardingWizard {
   private themeColor = THEME_PRESETS[0].hex;
   private categoriesText = 'Salgados, Bebidas, Doces, Fichas';
   private logoDataUrl: string | undefined = undefined;
+  private enabledPaymentMethods = new Set<PaymentMethod>(PAYMENT_METHODS);
   private adminPin = '';
   private draftProducts: DraftProduct[] = [];
   private formError = '';
@@ -221,18 +241,47 @@ export class OnboardingWizard {
         </div>
       `;
     } else if (this.step === 2) {
+      const paymentSwitchesHtml = PAYMENT_METHODS.map(
+        (method) => `
+          <label class="flex items-center justify-between rounded-2xl border border-outline-variant px-3 py-2 text-sm text-on-surface">
+            <span class="flex items-center gap-2 font-medium">
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant">${PAYMENT_ICONS[method]}</span>
+              <span>${PAYMENT_METHOD_LABELS[method]}</span>
+            </span>
+            <md-switch
+              data-ob-payment="${method}"
+              ${this.enabledPaymentMethods.has(method) ? 'selected' : ''}
+              aria-label="Habilitar ${PAYMENT_METHOD_LABELS[method]}"
+            ></md-switch>
+          </label>
+        `,
+      ).join('');
+
       stepBody = `
-        <h2 class="text-lg font-bold text-on-surface">2. Segurança (Opcional)</h2>
-        <p class="text-sm text-on-surface-variant">
-          Defina um PIN numérico de 4 dígitos para proteger a Gestão de Produtos e o botão de Zerar Vendas. Deixe em branco se não precisar.
-        </p>
-        <md-outlined-text-field
-          id="ob-pin-input"
-          label="PIN de 4 dígitos (opcional)"
-          inputmode="numeric"
-          maxlength="4"
-          value="${escapeHtml(this.adminPin)}"
-        ></md-outlined-text-field>
+        <h2 class="text-lg font-bold text-on-surface">2. Pagamentos e Segurança</h2>
+        <div>
+          <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+            Meios de Pagamento Aceitos
+          </p>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            ${paymentSwitchesHtml}
+          </div>
+        </div>
+        <div class="pt-1">
+          <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+            PIN Administrativo (Opcional)
+          </p>
+          <p class="mb-2 text-xs text-on-surface-variant">
+            Protege a Gestão de Produtos e o botão Zerar Vendas. Deixe em branco se não precisar.
+          </p>
+          <md-outlined-text-field
+            id="ob-pin-input"
+            label="PIN de 4 dígitos (opcional)"
+            inputmode="numeric"
+            maxlength="4"
+            value="${escapeHtml(this.adminPin)}"
+          ></md-outlined-text-field>
+        </div>
       `;
     } else {
       const categories = this.getCategories();
@@ -380,6 +429,22 @@ export class OnboardingWizard {
       }
     });
 
+    container.querySelectorAll<MdSwitchElement>('[data-ob-payment]').forEach((sw) => {
+      sw.addEventListener('change', () => {
+        const method = sw.dataset.obPayment as PaymentMethod;
+        if (!sw.selected) {
+          if (this.enabledPaymentMethods.size <= 1 && this.enabledPaymentMethods.has(method)) {
+            sw.selected = true;
+            controller.showToast('Mantenha pelo menos um meio de pagamento habilitado.', 'error');
+            return;
+          }
+          this.enabledPaymentMethods.delete(method);
+        } else {
+          this.enabledPaymentMethods.add(method);
+        }
+      });
+    });
+
     container.querySelector<HTMLElement>('#ob-back-btn')?.addEventListener('click', () => {
       if (this.step === 1) {
         syncStep1Fields();
@@ -461,6 +526,9 @@ export class OnboardingWizard {
       const categories = Array.from(
         new Set([...this.getCategories(), ...this.draftProducts.map((p) => p.category)]),
       );
+      const enabledPaymentMethods = PAYMENT_METHODS.filter((method) =>
+        this.enabledPaymentMethods.has(method),
+      );
       const errors = await controller.completeOnboarding(
         {
           organizationName: this.organizationName,
@@ -469,6 +537,7 @@ export class OnboardingWizard {
           categories,
           adminPin: this.adminPin || undefined,
           logoDataUrl: this.logoDataUrl,
+          enabledPaymentMethods,
         },
         this.draftProducts as Array<Omit<Product, 'id' | 'order'>>,
       );

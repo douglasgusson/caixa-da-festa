@@ -221,7 +221,7 @@ export interface IStorageRepository {
 - **`onboarding-wizard.ts` (Primeiro Acesso):**
   - Exibido quando `!config?.initialized` e não há importação pendente.
   - Oferece 3 caminhos claros:
-    1. **Criar Nova Festa** (wizard em 3 etapas com `<md-linear-progress>`: Identidade/Tema/Logo → PIN opcional → Itens iniciais).
+    1. **Criar Nova Festa** (wizard em 3 etapas com `<md-linear-progress>`: Identidade/Tema/Logo → Meios de pagamento e PIN opcional → Itens iniciais).
     2. **Importar de Outro Aparelho** (colar link `#import=...` ou selecionar arquivo `.json` com pré-visualização antes de confirmar).
     3. **Carregar Evento de Exemplo** (1 toque para testar o app imediatamente).
 - **`pos-view.ts` & `payment-dialog.ts` (Frente de Caixa):**
