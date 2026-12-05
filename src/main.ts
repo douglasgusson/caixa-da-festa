@@ -8,6 +8,8 @@ import '@material/web/progress/linear-progress.js';
 import '@material/web/switch/switch.js';
 import '@material/web/textfield/outlined-text-field.js';
 
+import { formatCashDifferenceLabel } from './domain/cash-session';
+import { formatCentsToBRL } from './domain/currency';
 import type { AppTab } from './domain/types';
 import { PWAManager } from './infrastructure/pwa/pwa-manager';
 import { registerAppSW } from './infrastructure/pwa/register-pwa';
@@ -341,6 +343,78 @@ function renderPendingImportDialog(
   dialog?.show();
 }
 
+function renderPendingClosureImportDialog(
+  dialogEl: HTMLElement,
+  state: UIState,
+  controller: UIController,
+  onConfirmed: () => void,
+): void {
+  const payload = state.pendingClosureImport;
+  if (!payload) {
+    dialogEl.innerHTML = '';
+    return;
+  }
+
+  const { session } = payload;
+  const shiftTitle =
+    session.label || `Turno de ${new Date(session.openedAt).toLocaleDateString('pt-BR')}`;
+  const diffInfo = formatCashDifferenceLabel(session.cashDifferenceCents);
+  const alreadyIncluded = state.consolidatedClosures.some((entry) => entry.id === session.id);
+
+  dialogEl.innerHTML = `
+    <md-dialog id="pending-closure-import-dialog">
+      <div slot="headline">Somar Fechamento Recebido?</div>
+      <div slot="content" class="space-y-3">
+        <p class="text-sm text-on-surface-variant">
+          Este link contém o fechamento de caixa abaixo para consolidar com os demais:
+        </p>
+        <div class="space-y-1 rounded-2xl bg-surface-container-low p-3">
+          <p class="truncate text-sm font-bold text-on-surface">${escapeHtml(shiftTitle)}</p>
+          <p class="text-xs text-on-surface-variant">
+            ${escapeHtml(payload.eventName)} • ${escapeHtml(payload.organizationName)}
+          </p>
+          ${
+            session.operatorName
+              ? `<p class="text-xs text-on-surface-variant">Responsável: ${escapeHtml(session.operatorName)}</p>`
+              : ''
+          }
+          <p class="pt-1 text-xs font-semibold text-on-surface">
+            Vendas: ${formatCentsToBRL(session.summary.totalRevenueCents)} (${session.summary.totalOrders} ped.) •
+            Contado: ${formatCentsToBRL(session.countedCashCents)} (${escapeHtml(diffInfo.label)})
+          </p>
+        </div>
+        ${
+          alreadyIncluded
+            ? `<p class="rounded-2xl bg-secondary-container px-3 py-2 text-xs font-semibold text-on-secondary-container">
+                Este fechamento já foi somado anteriormente na consolidação.
+              </p>`
+            : ''
+        }
+      </div>
+      <div slot="actions">
+        <md-text-button id="pending-closure-cancel">Cancelar</md-text-button>
+        <md-filled-button id="pending-closure-confirm">
+          ${alreadyIncluded ? 'Ver Consolidação' : 'Somar na Consolidação'}
+        </md-filled-button>
+      </div>
+    </md-dialog>
+  `;
+
+  const dialog = dialogEl.querySelector<MdDialogElement>('#pending-closure-import-dialog');
+  dialogEl.querySelector<HTMLElement>('#pending-closure-cancel')?.addEventListener('click', () => {
+    dialog?.close();
+    controller.cancelPendingClosureImport();
+  });
+  dialogEl
+    .querySelector<HTMLElement>('#pending-closure-confirm')
+    ?.addEventListener('click', async () => {
+      dialog?.close();
+      onConfirmed();
+      await controller.confirmPendingClosureImport();
+    });
+  dialog?.show();
+}
+
 function bootstrap(): void {
   const root = document.getElementById('app');
   if (!root) {
@@ -365,6 +439,7 @@ function bootstrap(): void {
       ></div>
       <div id="app-payment-dialog"></div>
       <div id="app-import-dialog"></div>
+      <div id="app-closure-import-dialog"></div>
       <div id="app-session-dialog"></div>
     </div>
   `;
@@ -375,6 +450,7 @@ function bootstrap(): void {
   const toastEl = root.querySelector<HTMLElement>('#app-toast')!;
   const paymentDialogEl = root.querySelector<HTMLElement>('#app-payment-dialog')!;
   const importDialogEl = root.querySelector<HTMLElement>('#app-import-dialog')!;
+  const closureImportDialogEl = root.querySelector<HTMLElement>('#app-closure-import-dialog')!;
   const sessionDialogEl = root.querySelector<HTMLElement>('#app-session-dialog')!;
 
   let controller!: UIController;
@@ -437,6 +513,12 @@ function bootstrap(): void {
       renderPendingImportDialog(importDialogEl, state, controller);
     }
 
+    if (!prevState || prevState.pendingClosureImport !== state.pendingClosureImport) {
+      renderPendingClosureImportDialog(closureImportDialogEl, state, controller, () => {
+        reportView.setSubTab('consolidate');
+      });
+    }
+
     const shouldRenderMain =
       !prevState ||
       !prevState.ready ||
@@ -445,6 +527,7 @@ function bootstrap(): void {
       prevState.products !== state.products ||
       prevState.sales !== state.sales ||
       prevState.sessions !== state.sessions ||
+      prevState.consolidatedClosures !== state.consolidatedClosures ||
       prevState.cart !== state.cart ||
       prevState.selectedCategory !== state.selectedCategory ||
       prevState.adminUnlocked !== state.adminUnlocked ||

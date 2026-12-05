@@ -47,6 +47,7 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
 │   │   ├── ports.ts                  # Interfaces/Portas (IStorageRepository, IShareCodec, etc.)
 │   │   ├── cart.ts                   # Regras puras do carrinho (adição, remoção, totais, troco)
 │   │   ├── cash-session.ts           # Abertura/fechamento de caixa, saldo inicial e conferência
+│   │   ├── consolidation.ts          # Consolidação multi-dispositivos, deduplicação e WhatsApp geral
 │   │   ├── report-aggregator.ts      # Consolidação de vendas por pagamento, ranking e texto WhatsApp
 │   │   ├── currency.ts               # Formatação BRL (centavos <-> string) e cálculos inteiros seguros
 │   │   ├── validators.ts             # Validação de PIN, produtos, configurações e payloads JSON
@@ -59,16 +60,20 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
 │   │   │   └── indexeddb-repository.ts # Implementação IStorageRepository (IndexedDB + fallback RAM)
 │   │   ├── theme/
 │   │   │   └── m3-theme-manager.ts   # Paleta M3 dinâmica (Light/Dark), meta theme-color e resize de logo
+│   │   ├── qr/
+│   │   │   └── qr-service.ts         # Geração de QR Code SVG e leitura por câmera (jsQR/BarcodeDetector)
 │   │   └── share/
-│   │       └── share-service.ts      # Serialização URL (#import=...) com lz-string e import/export .json
+│   │       ├── share-service.ts      # Serialização URL (#import=...) com lz-string e import/export .json
+│   │       └── closure-share-service.ts # Links #closure=... e .json para consolidação de fechamentos
 │   ├── ui/
 │   │   ├── components/
 │   │   │   ├── onboarding-wizard.ts  # Guia de primeiro acesso (Criar, Importar ou Carregar Exemplo)
 │   │   │   ├── pos-view.ts           # Frente de caixa mobile (grade, filtros inferiores e carrinho)
 │   │   │   ├── payment-dialog.ts     # Modal M3 de pagamento com atalhos de notas e cálculo de troco
 │   │   │   ├── cash-session-dialogs.ts # Modais M3 de abertura, fechamento e detalhes de turno
+│   │   │   ├── consolidation-dialogs.ts # Modais M3 de compartilhamento QR/link, câmera QR e importação .json
 │   │   │   ├── sales-view.ts         # Histórico de vendas com filtro por pagamento e estorno/remoção
-│   │   │   ├── report-view.ts        # Abertura/fechamento de caixa, histórico de turnos e WhatsApp
+│   │   │   ├── report-view.ts        # Abertura/fechamento de caixa, histórico e consolidação multi-caixa
 │   │   │   └── admin-view.ts         # Gestão de catálogo, toggle de esgotado, tema e exportação (PIN)
 │   │   └── store/
 │   │       └── ui-controller.ts      # Orquestrador UI <-> Repositório, estado do carrinho e navegação
@@ -78,10 +83,12 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
     ├── currency.test.ts              # Testes de formatação e parsing BRL em centavos
     ├── cart.test.ts                  # Testes de adição/remoção, subtotais e cálculo de troco
     ├── cash-session.test.ts          # Testes de abertura, conferência em dinheiro e fechamentos
+    ├── consolidation.test.ts         # Testes de validação, deduplicação e consolidação multi-caixa
     ├── report-aggregator.test.ts     # Testes de consolidação por método e formatação WhatsApp
     ├── validators.test.ts            # Testes de validação de JSON de configuração, produtos e PIN
     ├── sample-event.test.ts          # Testes de integridade dos dados do evento de exemplo
     ├── share-service.test.ts         # Testes de compressão/descompressão URL e compatibilidade JSON
+    ├── closure-share-service.test.ts # Testes de links #closure=..., convite WhatsApp e exportação .json
     ├── indexeddb-repository.test.ts  # Testes de persistência, reset e fallback em memória RAM
     └── pwa-manager.test.ts           # Testes do ciclo beforeinstallprompt e launchQueue
 ```
@@ -178,6 +185,42 @@ export interface SharePayload {
   products: Product[];
 }
 
+export interface ClosureSharePayload {
+  version: 1;
+  type: 'closure';
+  eventName: string;
+  organizationName: string;
+  session: {
+    id: string;
+    openedAt: number;
+    closedAt: number;
+    openingCashCents: number;
+    expectedCashCents: number;
+    countedCashCents: number;
+    cashDifferenceCents: number;
+    label?: string;
+    operatorName?: string;
+    closingNotes?: string;
+    priorFiadoReceipts: Record<SettledPaymentMethod, number>;
+    summary: {
+      totalRevenueCents: number;
+      totalOrders: number;
+      byPaymentMethod: Record<PaymentMethod, { count: number; totalCents: number }>;
+      productRanking: ProductRankingItem[];
+      fiadoDebtors: Array<{ debtorName: string; orderCount: number; totalCents: number }>;
+    };
+  };
+}
+
+export interface ConsolidatedClosureEntry {
+  id: string;
+  importedAt: number;
+  source: 'local' | 'imported';
+  eventName: string;
+  organizationName: string;
+  session: CashRegisterSession;
+}
+
 export interface SaleSummaryReport {
   totalRevenueCents: number;
   totalOrders: number;
@@ -222,6 +265,10 @@ export interface IStorageRepository {
   getSessions(): Promise<CashRegisterSession[]>;
   saveSession(session: CashRegisterSession): Promise<void>;
   deleteSession(id: string): Promise<void>;
+  getConsolidatedClosures(): Promise<ConsolidatedClosureEntry[]>;
+  saveConsolidatedClosure(entry: ConsolidatedClosureEntry): Promise<void>;
+  deleteConsolidatedClosure(id: string): Promise<void>;
+  clearConsolidatedClosures(): Promise<void>;
   resetAllData(): Promise<void>;
 }
 ```
@@ -242,7 +289,7 @@ export interface IStorageRepository {
 
 ### 5.2. Infraestrutura (`src/infrastructure/`)
 - **`indexeddb-repository.ts`**:
-  - Usa `idb` no banco `'caixa-cantina-db'` (`DB_VERSION = 2`, stores: `config`, `products`, `sales`, `sessions`).
+  - Usa `idb` no banco `'caixa-cantina-db'` (`DB_VERSION = 3`, stores: `config`, `products`, `sales`, `sessions`, `consolidatedClosures`).
   - Envolve operações em `try/catch` com fallback automático para armazenamento em memória (`Map`) caso o dispositivo esteja em modo privado restritivo ou sem cota em disco, notificando o estado degradado sem quebrar o caixa.
 - **`m3-theme-manager.ts`**:
   - Gera paleta completa usando `@material/material-color-utilities` (`themeFromSourceColor`), aplicando as variáveis `--md-sys-color-*` conforme `colorMode` (`light` ou `dark`) e atualizando `<meta name="theme-color">`.
@@ -273,11 +320,12 @@ export interface IStorageRepository {
   - `<md-dialog>` de pagamento exibindo exclusivamente os meios habilitados na configuração (`Dinheiro`, `Pix`, `Débito`, `Crédito`, `Fiado`), atalhos de notas (`Exato`, `R$ 10`, `R$ 20`, `R$ 50`, `R$ 100`) e cálculo instantâneo de **Troco** quando `Dinheiro` estiver habilitado, além de campo obrigatório para **nome de quem ficou devendo** quando `Fiado` for selecionado.
 - **`sales-view.ts` (Histórico de Vendas):**
   - Lista cronológica (mais recentes primeiro) com resumo de quantidade/total, filtros por forma de pagamento (`Todas`, `Dinheiro`, `Pix`, `Débito`, `Crédito`, `Fiado`), itens de cada pedido, troco/devedor e ação **Estornar / Remover** com diálogo de confirmação (protegido por PIN quando configurado) para vendas lançadas por engano ou devoluções.
-- **`report-view.ts` & `cash-session-dialogs.ts` (Abertura e Fechamento de Caixa):**
-  - Sub-abas **Caixa Atual** e **Fechamentos (`N`)**.
+- **`report-view.ts`, `cash-session-dialogs.ts` & `consolidation-dialogs.ts` (Abertura, Fechamento e Consolidação):**
+  - Sub-abas **Caixa Atual**, **Fechamentos (`N`)** e **Consolidar (`M`)**.
   - **Abertura:** definição do saldo inicial em dinheiro (fundo de troco, com atalhos rápidos), identificação opcional do turno e responsável; necessária para registrar novas vendas no PDV.
   - **Caixa Atual:** status em tempo real com saldo inicial, entradas em dinheiro, esperado em caixa, recebimentos de fiado de turnos anteriores, cards de faturamento/pedidos do turno, quebra por método, ranking de produtos, **Fiado — A Receber** e botão **Fechar Caixa** (conferência física com diferença calculada ao vivo e observações).
-  - **Fechamentos:** histórico imutável de turnos encerrados (com snapshot congelado de conferência em dinheiro, vendas, formas de pagamento e ranking), visualização de detalhes, compartilhamento/cópia para WhatsApp e remoção protegida por PIN.
+  - **Fechamentos:** histórico imutável de turnos encerrados (com snapshot congelado de conferência em dinheiro, vendas, formas de pagamento e ranking), visualização de detalhes, compartilhamento/cópia para WhatsApp, ação **QR / Consolidar** (QR Code offline + link `#closure=...` + `.json`) e remoção protegida por PIN.
+  - **Consolidar:** soma fechamentos de múltiplos aparelhos sem duplicação (via scanner de QR Code por câmera/imagem, abertura direta de link `#closure=...` no WhatsApp, importação múltipla de `.json` ou inclusão com 1 toque de turnos locais), apresentando conferência geral de dinheiro, quebra por forma de pagamento, ranking unificado de produtos, fiados consolidados e resumo geral para WhatsApp.
 - **`admin-view.ts` (Gestão):**
   - Bloqueio por `adminPin` (quando configurado).
   - Lista de produtos com switch rápido de **Esgotado** em 1 toque, cadastro/edição/exclusão de itens, edição da identidade/tema/logo (com preview ao vivo antes de salvar), switches para habilitar/desabilitar meios de pagamento (exigindo ao menos 1 ativo) e botões de **Copiar Link de Importação** e **Exportar `.json`** (propagando também os meios de pagamento habilitados).
