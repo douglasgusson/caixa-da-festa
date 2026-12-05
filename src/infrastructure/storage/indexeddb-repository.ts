@@ -1,6 +1,12 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { IStorageRepository } from '../../domain/ports';
-import type { AppConfig, CashRegisterSession, Product, Sale } from '../../domain/types';
+import type {
+  AppConfig,
+  CashRegisterSession,
+  ConsolidatedClosureEntry,
+  Product,
+  Sale,
+} from '../../domain/types';
 
 export interface CantinaDBSchema extends DBSchema {
   config: {
@@ -19,6 +25,10 @@ export interface CantinaDBSchema extends DBSchema {
     key: string;
     value: CashRegisterSession;
   };
+  consolidatedClosures: {
+    key: string;
+    value: ConsolidatedClosureEntry;
+  };
 }
 
 export interface IndexedDBRepositoryOptions {
@@ -28,7 +38,7 @@ export interface IndexedDBRepositoryOptions {
 }
 
 const DEFAULT_DB_NAME = 'caixa-cantina-db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 /**
  * Local-first repository backed by IndexedDB with automatic RAM fallback when
@@ -46,6 +56,7 @@ export class IndexedDBRepository implements IStorageRepository {
   private readonly memoryProducts = new Map<string, Product>();
   private readonly memorySales = new Map<string, Sale>();
   private readonly memorySessions = new Map<string, CashRegisterSession>();
+  private readonly memoryConsolidatedClosures = new Map<string, ConsolidatedClosureEntry>();
 
   constructor(options: IndexedDBRepositoryOptions = {}) {
     this.dbName = options.dbName ?? DEFAULT_DB_NAME;
@@ -79,6 +90,9 @@ export class IndexedDBRepository implements IStorageRepository {
                 }
                 if (!db.objectStoreNames.contains('sessions')) {
                   db.createObjectStore('sessions', { keyPath: 'id' });
+                }
+                if (!db.objectStoreNames.contains('consolidatedClosures')) {
+                  db.createObjectStore('consolidatedClosures', { keyPath: 'id' });
                 }
               },
             });
@@ -360,20 +374,83 @@ export class IndexedDBRepository implements IStorageRepository {
     );
   }
 
+  private cloneConsolidatedClosure(entry: ConsolidatedClosureEntry): ConsolidatedClosureEntry {
+    return {
+      ...entry,
+      session: this.cloneSession(entry.session),
+    };
+  }
+
+  async getConsolidatedClosures(): Promise<ConsolidatedClosureEntry[]> {
+    return this.executeWithFallback(
+      async (db) => {
+        const items = await db.getAll('consolidatedClosures');
+        this.memoryConsolidatedClosures.clear();
+        for (const item of items) {
+          this.memoryConsolidatedClosures.set(item.id, this.cloneConsolidatedClosure(item));
+        }
+        return items.sort((a, b) => b.importedAt - a.importedAt);
+      },
+      () =>
+        Array.from(this.memoryConsolidatedClosures.values(), (entry) =>
+          this.cloneConsolidatedClosure(entry),
+        ).sort((a, b) => b.importedAt - a.importedAt),
+    );
+  }
+
+  async saveConsolidatedClosure(entry: ConsolidatedClosureEntry): Promise<void> {
+    const cloned = this.cloneConsolidatedClosure(entry);
+    this.memoryConsolidatedClosures.set(cloned.id, cloned);
+
+    await this.executeWithFallback(
+      async (db) => {
+        await db.put('consolidatedClosures', cloned);
+      },
+      () => undefined,
+    );
+  }
+
+  async deleteConsolidatedClosure(id: string): Promise<void> {
+    this.memoryConsolidatedClosures.delete(id);
+
+    await this.executeWithFallback(
+      async (db) => {
+        await db.delete('consolidatedClosures', id);
+      },
+      () => undefined,
+    );
+  }
+
+  async clearConsolidatedClosures(): Promise<void> {
+    this.memoryConsolidatedClosures.clear();
+
+    await this.executeWithFallback(
+      async (db) => {
+        await db.clear('consolidatedClosures');
+      },
+      () => undefined,
+    );
+  }
+
   async resetAllData(): Promise<void> {
     this.memoryConfig = undefined;
     this.memoryProducts.clear();
     this.memorySales.clear();
     this.memorySessions.clear();
+    this.memoryConsolidatedClosures.clear();
 
     await this.executeWithFallback(
       async (db) => {
-        const tx = db.transaction(['config', 'products', 'sales', 'sessions'], 'readwrite');
+        const tx = db.transaction(
+          ['config', 'products', 'sales', 'sessions', 'consolidatedClosures'],
+          'readwrite',
+        );
         await Promise.all([
           tx.objectStore('config').clear(),
           tx.objectStore('products').clear(),
           tx.objectStore('sales').clear(),
           tx.objectStore('sessions').clear(),
+          tx.objectStore('consolidatedClosures').clear(),
           tx.done,
         ]);
       },

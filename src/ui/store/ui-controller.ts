@@ -14,6 +14,10 @@ import {
   validateCloseSessionInput,
   validateOpenSessionInput,
 } from '../../domain/cash-session';
+import {
+  closurePayloadToEntry,
+  createClosureSharePayload,
+} from '../../domain/consolidation';
 import { formatCentsToBRL } from '../../domain/currency';
 import type { IStorageRepository } from '../../domain/ports';
 import { getSaleRemainingFiadoCents, settleFiadoSales } from '../../domain/report-aggregator';
@@ -25,7 +29,9 @@ import {
   type AppTab,
   type CartItem,
   type CashRegisterSession,
+  type ClosureSharePayload,
   type ColorSchemeMode,
+  type ConsolidatedClosureEntry,
   type PaymentMethod,
   type Product,
   type Sale,
@@ -34,6 +40,11 @@ import {
 } from '../../domain/types';
 import { validateAppConfigInput, validateProductInput } from '../../domain/validators';
 import { PWAManager } from '../../infrastructure/pwa/pwa-manager';
+import {
+  CLOSURE_HASH_KEY,
+  exportClosureJsonFile,
+  parseClosureShareInput,
+} from '../../infrastructure/share/closure-share-service';
 import {
   buildShareUrl,
   createSharePayload,
@@ -55,6 +66,7 @@ export interface UIState {
   products: Product[];
   sales: Sale[];
   sessions: CashRegisterSession[];
+  consolidatedClosures: ConsolidatedClosureEntry[];
   cart: CartItem[];
   activeTab: AppTab;
   selectedCategory: string;
@@ -64,6 +76,7 @@ export interface UIState {
   updateAvailable: boolean;
   adminUnlocked: boolean;
   pendingImport: SharePayload | null;
+  pendingClosureImport: ClosureSharePayload | null;
   toast: ToastMessage | null;
 }
 
@@ -104,6 +117,7 @@ export class UIController {
     products: [],
     sales: [],
     sessions: [],
+    consolidatedClosures: [],
     cart: [],
     activeTab: 'pos',
     selectedCategory: ALL_CATEGORY,
@@ -113,6 +127,7 @@ export class UIController {
     updateAvailable: false,
     adminUnlocked: false,
     pendingImport: null,
+    pendingClosureImport: null,
     toast: null,
   };
 
@@ -179,11 +194,12 @@ export class UIController {
   }
 
   async init(): Promise<void> {
-    const [config, products, sales, sessions] = await Promise.all([
+    const [config, products, sales, sessions, consolidatedClosures] = await Promise.all([
       this.repository.getConfig(),
       this.repository.getProducts(),
       this.repository.getSales(),
       this.repository.getSessions(),
+      this.repository.getConsolidatedClosures(),
     ]);
 
     const colorMode: ColorSchemeMode = config?.colorMode ?? 'light';
@@ -200,6 +216,12 @@ export class UIController {
 
     this.pwaManager.registerFileLaunchHandler((jsonText) => {
       try {
+        const raw = JSON.parse(jsonText) as { type?: unknown };
+        if (raw && typeof raw === 'object' && raw.type === 'closure') {
+          const closurePayload = parseClosureShareInput(jsonText);
+          this.setState({ pendingClosureImport: closurePayload });
+          return;
+        }
         const payload = parseJson(jsonText);
         this.setState({ pendingImport: payload });
       } catch (err) {
@@ -214,6 +236,7 @@ export class UIController {
       products,
       sales,
       sessions,
+      consolidatedClosures,
       isMemoryFallback: this.repository.isUsingMemoryFallback(),
     });
 
@@ -222,7 +245,23 @@ export class UIController {
 
   private checkUrlImportHash(): void {
     const hash = window.location.hash;
-    if (!hash || !hash.includes('import=')) {
+    if (!hash) {
+      return;
+    }
+
+    if (hash.includes(CLOSURE_HASH_KEY)) {
+      try {
+        const closurePayload = parseClosureShareInput(hash);
+        this.setState({ pendingClosureImport: closurePayload });
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Link de fechamento inválido.';
+        this.showToast(message, 'error');
+      }
+      return;
+    }
+
+    if (!hash.includes('import=')) {
       return;
     }
     try {
@@ -831,13 +870,132 @@ export class UIController {
       products: [],
       sales: [],
       sessions: [],
+      consolidatedClosures: [],
       cart: [],
       activeTab: 'pos',
       selectedCategory: ALL_CATEGORY,
+      pendingImport: null,
+      pendingClosureImport: null,
       adminUnlocked: false,
       isMemoryFallback: this.repository.isUsingMemoryFallback(),
     });
     this.showToast('Todos os dados locais foram apagados.', 'info');
+  }
+
+  parseClosureInput(raw: string): ClosureSharePayload {
+    return parseClosureShareInput(raw);
+  }
+
+  async importClosurePayload(
+    payload: ClosureSharePayload,
+    source: 'local' | 'imported' = 'imported',
+  ): Promise<{ ok: boolean; duplicate?: boolean; error?: string }> {
+    const title =
+      payload.session.label || payload.session.operatorName || 'Este fechamento';
+    const exists = this.state.consolidatedClosures.some(
+      (entry) => entry.id === payload.session.id,
+    );
+    if (exists) {
+      this.showToast(`"${title}" já foi incluído na consolidação.`, 'info');
+      return { ok: false, duplicate: true };
+    }
+
+    const entry = closurePayloadToEntry(payload, source);
+    await this.repository.saveConsolidatedClosure(entry);
+    const consolidatedClosures = await this.repository.getConsolidatedClosures();
+
+    this.setState({
+      consolidatedClosures,
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+    this.showToast(`Fechamento "${title}" somado à consolidação!`, 'success');
+    return { ok: true };
+  }
+
+  async confirmPendingClosureImport(): Promise<boolean> {
+    const payload = this.state.pendingClosureImport;
+    if (!payload) {
+      return false;
+    }
+    this.setState({ pendingClosureImport: null, activeTab: 'report' });
+    const result = await this.importClosurePayload(payload, 'imported');
+    return result.ok;
+  }
+
+  cancelPendingClosureImport(): void {
+    this.setState({ pendingClosureImport: null });
+  }
+
+  async includeLocalClosedSession(
+    sessionId: string,
+  ): Promise<{ ok: boolean; duplicate?: boolean; error?: string }> {
+    const config = this.state.config;
+    const session = this.state.sessions.find((s) => s.id === sessionId);
+    if (!config || !session || session.status !== 'closed' || !session.closing) {
+      return { ok: false, error: 'Fechamento local inválido.' };
+    }
+    const payload = createClosureSharePayload(config, session);
+    return this.importClosurePayload(payload, 'local');
+  }
+
+  async includeAllLocalClosedSessions(): Promise<number> {
+    const config = this.state.config;
+    if (!config) {
+      return 0;
+    }
+    const existingIds = new Set(this.state.consolidatedClosures.map((entry) => entry.id));
+    const missing = this.state.sessions.filter(
+      (session) => session.status === 'closed' && session.closing && !existingIds.has(session.id),
+    );
+    if (missing.length === 0) {
+      this.showToast('Todos os fechamentos deste aparelho já foram incluídos.', 'info');
+      return 0;
+    }
+
+    for (const session of missing) {
+      const payload = createClosureSharePayload(config, session);
+      await this.repository.saveConsolidatedClosure(closurePayloadToEntry(payload, 'local'));
+    }
+
+    const consolidatedClosures = await this.repository.getConsolidatedClosures();
+    this.setState({
+      consolidatedClosures,
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+    this.showToast(
+      missing.length === 1
+        ? '1 fechamento deste aparelho incluído!'
+        : `${missing.length} fechamentos deste aparelho incluídos!`,
+      'success',
+    );
+    return missing.length;
+  }
+
+  async removeConsolidatedClosure(id: string): Promise<void> {
+    await this.repository.deleteConsolidatedClosure(id);
+    const consolidatedClosures = await this.repository.getConsolidatedClosures();
+    this.setState({
+      consolidatedClosures,
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+    this.showToast('Fechamento removido da consolidação.', 'info');
+  }
+
+  async clearConsolidatedClosures(): Promise<void> {
+    await this.repository.clearConsolidatedClosures();
+    this.setState({
+      consolidatedClosures: [],
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+    this.showToast('Consolidação limpa.', 'info');
+  }
+
+  exportClosureJson(session: CashRegisterSession): void {
+    if (!this.state.config || session.status !== 'closed' || !session.closing) {
+      return;
+    }
+    const filename = exportClosureJsonFile(this.state.config, session);
+    this.showToast(`Arquivo ${filename} exportado!`, 'success');
   }
 
   async copyShareLink(): Promise<boolean> {

@@ -1,6 +1,12 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import type { AppConfig, CashRegisterSession, Product, Sale } from '../src/domain/types';
+import type {
+  AppConfig,
+  CashRegisterSession,
+  ConsolidatedClosureEntry,
+  Product,
+  Sale,
+} from '../src/domain/types';
 import { IndexedDBRepository } from '../src/infrastructure/storage/indexeddb-repository';
 
 const sampleConfig: AppConfig = {
@@ -87,6 +93,28 @@ const closedSessionSample: CashRegisterSession = {
   },
 };
 
+const consolidatedEntryA: ConsolidatedClosureEntry = {
+  id: 'c-closed',
+  importedAt: 5000,
+  source: 'local',
+  eventName: 'Festa 2026',
+  organizationName: 'Paróquia São José',
+  session: closedSessionSample,
+};
+
+const consolidatedEntryB: ConsolidatedClosureEntry = {
+  id: 'c-remote',
+  importedAt: 6000,
+  source: 'imported',
+  eventName: 'Festa 2026',
+  organizationName: 'Paróquia São José',
+  session: {
+    ...closedSessionSample,
+    id: 'c-remote',
+    label: 'Barraca Bebidas',
+  },
+};
+
 describe('IndexedDBRepository', () => {
   it('performs full CRUD for config, products (ordered), and sales (descending), plus clears and resets', async () => {
     const dbName = `test-db-${Date.now()}-${Math.random()}`;
@@ -142,11 +170,26 @@ describe('IndexedDBRepository', () => {
     await repo.deleteSession('c-open');
     expect((await repo.getSessions()).map((s) => s.id)).toEqual(['c-closed']);
 
+    await repo.saveConsolidatedClosure(consolidatedEntryA);
+    await repo.saveConsolidatedClosure(consolidatedEntryB);
+    expect((await repo.getConsolidatedClosures()).map((c) => c.id)).toEqual([
+      'c-remote',
+      'c-closed',
+    ]);
+
+    await repo.deleteConsolidatedClosure('c-closed');
+    expect((await repo.getConsolidatedClosures()).map((c) => c.id)).toEqual(['c-remote']);
+
+    await repo.clearConsolidatedClosures();
+    expect(await repo.getConsolidatedClosures()).toEqual([]);
+
+    await repo.saveConsolidatedClosure(consolidatedEntryA);
     await repo.resetAllData();
     expect(await repo.getConfig()).toBeUndefined();
     expect(await repo.getProducts()).toEqual([]);
     expect(await repo.getSales()).toEqual([]);
     expect(await repo.getSessions()).toEqual([]);
+    expect(await repo.getConsolidatedClosures()).toEqual([]);
     expect(repo.isUsingMemoryFallback()).toBe(false);
   });
 
@@ -194,10 +237,24 @@ describe('IndexedDBRepository', () => {
     await repo.deleteSession('c-open');
     expect((await repo.getSessions()).map((s) => s.id)).toEqual(['c-closed']);
 
+    await repo.saveConsolidatedClosure(consolidatedEntryA);
+    await repo.saveConsolidatedClosure(consolidatedEntryB);
+    expect((await repo.getConsolidatedClosures()).map((c) => c.id)).toEqual([
+      'c-remote',
+      'c-closed',
+    ]);
+
+    await repo.deleteConsolidatedClosure('c-closed');
+    expect((await repo.getConsolidatedClosures()).map((c) => c.id)).toEqual(['c-remote']);
+
+    await repo.clearConsolidatedClosures();
+    expect(await repo.getConsolidatedClosures()).toEqual([]);
+
     await repo.resetAllData();
     expect(await repo.getConfig()).toBeUndefined();
     expect(await repo.getProducts()).toEqual([]);
     expect(await repo.getSessions()).toEqual([]);
+    expect(await repo.getConsolidatedClosures()).toEqual([]);
   });
 
   it('switches to RAM fallback seamlessly when a DB operation throws mid-session', async () => {

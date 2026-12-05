@@ -1,4 +1,11 @@
-import type { AppConfig, CashRegisterSession, Product, Sale, SharePayload } from './types';
+import type {
+  AppConfig,
+  CashRegisterSession,
+  ConsolidatedClosureEntry,
+  Product,
+  Sale,
+  SharePayload,
+} from './types';
 
 /**
  * Persistence port for local-first storage (IndexedDB with RAM fallback).
@@ -18,6 +25,10 @@ export interface IStorageRepository {
   getSessions(): Promise<CashRegisterSession[]>;
   saveSession(session: CashRegisterSession): Promise<void>;
   deleteSession(id: string): Promise<void>;
+  getConsolidatedClosures(): Promise<ConsolidatedClosureEntry[]>;
+  saveConsolidatedClosure(entry: ConsolidatedClosureEntry): Promise<void>;
+  deleteConsolidatedClosure(id: string): Promise<void>;
+  clearConsolidatedClosures(): Promise<void>;
   resetAllData(): Promise<void>;
   isUsingMemoryFallback(): boolean;
 }

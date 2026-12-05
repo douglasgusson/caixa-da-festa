@@ -6,6 +6,10 @@ import {
   getClosedSessions,
 } from '../../domain/cash-session';
 import {
+  buildConsolidatedReport,
+  formatConsolidatedWhatsAppReport,
+} from '../../domain/consolidation';
+import {
   formatCentsCompactBRL,
   formatCentsToBRL,
   formatCentsToInput,
@@ -17,6 +21,7 @@ import {
   resolveEnabledPaymentMethods,
   SETTLED_PAYMENT_METHODS,
   type CashRegisterSession,
+  type ConsolidatedClosureEntry,
   type FiadoDebtorSummary,
   type SettledPaymentMethod,
 } from '../../domain/types';
@@ -32,6 +37,11 @@ import {
   renderProductRankingRows,
   shareReportText,
 } from './cash-session-dialogs';
+import {
+  openImportClosureDialog,
+  openScanQrClosureDialog,
+  openShareClosureDialog,
+} from './consolidation-dialogs';
 
 type MdDialogElement = HTMLElement & {
   show: () => void;
@@ -516,7 +526,11 @@ function openPinConfirmDialog(
  * and immutable historical closures ("Fechamentos").
  */
 export class ReportView {
-  private activeSubTab: 'current' | 'history' = 'current';
+  private activeSubTab: 'current' | 'history' | 'consolidate' = 'current';
+
+  setSubTab(tab: 'current' | 'history' | 'consolidate'): void {
+    this.activeSubTab = tab;
+  }
 
   render(
     container: HTMLElement,
@@ -531,11 +545,11 @@ export class ReportView {
     const globalReport = buildSaleSummaryReport(state.sales);
 
     const subTabsHtml = `
-      <div class="flex gap-2">
+      <div class="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
         <button
           type="button"
           data-report-subtab="current"
-          class="rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+          class="shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
             this.activeSubTab === 'current'
               ? 'bg-primary text-on-primary shadow-sm'
               : 'border border-outline-variant bg-surface-container-low text-on-surface-variant'
@@ -546,13 +560,24 @@ export class ReportView {
         <button
           type="button"
           data-report-subtab="history"
-          class="rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+          class="shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
             this.activeSubTab === 'history'
               ? 'bg-primary text-on-primary shadow-sm'
               : 'border border-outline-variant bg-surface-container-low text-on-surface-variant'
           }"
         >
           Fechamentos (${closedSessions.length})
+        </button>
+        <button
+          type="button"
+          data-report-subtab="consolidate"
+          class="shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+            this.activeSubTab === 'consolidate'
+              ? 'bg-primary text-on-primary shadow-sm'
+              : 'border border-outline-variant bg-surface-container-low text-on-surface-variant'
+          }"
+        >
+          Consolidar (${state.consolidatedClosures.length})
         </button>
       </div>
     `;
@@ -604,8 +629,10 @@ export class ReportView {
           fiadoSectionHtml,
         );
       }
-    } else {
+    } else if (this.activeSubTab === 'history') {
       bodyHtml = this.renderHistorySection(closedSessions);
+    } else {
+      bodyHtml = this.renderConsolidationSection(state.consolidatedClosures, closedSessions);
     }
 
     container.innerHTML = `
@@ -618,7 +645,7 @@ export class ReportView {
 
     container.querySelectorAll<HTMLButtonElement>('[data-report-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.activeSubTab = btn.dataset.reportSubtab as 'current' | 'history';
+        this.activeSubTab = btn.dataset.reportSubtab as 'current' | 'history' | 'consolidate';
         this.render(container, controller.getState(), controller, sessionDialogHost);
       });
     });
@@ -744,6 +771,81 @@ export class ReportView {
         }
       });
     });
+
+    container.querySelectorAll<HTMLElement>('[data-share-closure]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sessionId = btn.dataset.shareClosure;
+        const target = closedSessions.find((s) => s.id === sessionId);
+        if (target && config) {
+          openShareClosureDialog(sessionDialogHost, target, config, controller);
+        }
+      });
+    });
+
+    container.querySelector<HTMLElement>('#consolidate-scan-qr-btn')?.addEventListener('click', () => {
+      openScanQrClosureDialog(sessionDialogHost, controller);
+    });
+
+    container
+      .querySelector<HTMLElement>('#consolidate-import-btn')
+      ?.addEventListener('click', () => {
+        openImportClosureDialog(sessionDialogHost, controller);
+      });
+
+    container
+      .querySelector<HTMLElement>('#consolidate-include-local-btn')
+      ?.addEventListener('click', () => {
+        void controller.includeAllLocalClosedSessions();
+      });
+
+    container.querySelectorAll<HTMLElement>('[data-remove-consolidated]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const entryId = btn.dataset.removeConsolidated;
+        if (entryId) {
+          void controller.removeConsolidatedClosure(entryId);
+        }
+      });
+    });
+
+    if (state.consolidatedClosures.length > 0 && config) {
+      const consolidatedReport = buildConsolidatedReport(state.consolidatedClosures);
+      const getConsolidatedText = (): string =>
+        formatConsolidatedWhatsAppReport(config, consolidatedReport);
+
+      container
+        .querySelector<HTMLElement>('#consolidate-whatsapp-btn')
+        ?.addEventListener('click', async () => {
+          await shareReportText(
+            `Fechamento Geral - ${config.eventName}`,
+            getConsolidatedText(),
+          );
+        });
+
+      container
+        .querySelector<HTMLElement>('#consolidate-copy-btn')
+        ?.addEventListener('click', async () => {
+          await copyReportText(
+            getConsolidatedText(),
+            controller,
+            'Resumo geral copiado para a área de transferência!',
+          );
+        });
+    }
+
+    if (localDialogHost) {
+      container.querySelector<HTMLElement>('#consolidate-clear-btn')?.addEventListener('click', () => {
+        openPinConfirmDialog(localDialogHost, {
+          headline: 'Limpar consolidação?',
+          description:
+            'Remove os fechamentos somados nesta tela de consolidação. Os seus fechamentos locais na aba Fechamentos não serão apagados.',
+          requiresPin: false,
+          onConfirm: async () => {
+            await controller.clearConsolidatedClosures();
+            return { ok: true };
+          },
+        });
+      });
+    }
 
     container.querySelectorAll<HTMLElement>('[data-whatsapp-closure]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -1042,6 +1144,9 @@ export class ReportView {
                   <md-outlined-button data-whatsapp-closure="${escapeHtml(session.id)}">
                     WhatsApp
                   </md-outlined-button>
+                  <md-outlined-button data-share-closure="${escapeHtml(session.id)}">
+                    QR / Consolidar
+                  </md-outlined-button>
                   <md-filled-tonal-button data-detail-closure="${escapeHtml(session.id)}">
                     Detalhes
                   </md-filled-tonal-button>
@@ -1050,6 +1155,234 @@ export class ReportView {
             `;
           })
           .join('')}
+      </div>
+    `;
+  }
+
+  private renderConsolidationSection(
+    consolidatedEntries: readonly ConsolidatedClosureEntry[],
+    localClosedSessions: readonly CashRegisterSession[],
+  ): string {
+    const includedIds = new Set(consolidatedEntries.map((entry) => entry.id));
+    const missingLocalCount = localClosedSessions.filter((s) => !includedIds.has(s.id)).length;
+
+    const actionsBarHtml = `
+      <div class="flex flex-wrap items-center gap-2">
+        <md-filled-button id="consolidate-scan-qr-btn">
+          <span slot="icon" class="material-symbols-outlined text-[18px]">qr_code_scanner</span>
+          Ler QR Code
+        </md-filled-button>
+
+        <md-filled-tonal-button id="consolidate-import-btn">
+          <span slot="icon" class="material-symbols-outlined text-[18px]">input</span>
+          Importar Link / .json
+        </md-filled-tonal-button>
+
+        ${
+          missingLocalCount > 0
+            ? `<md-outlined-button id="consolidate-include-local-btn">
+                Incluir Deste Aparelho (+${missingLocalCount})
+              </md-outlined-button>`
+            : ''
+        }
+      </div>
+    `;
+
+    if (consolidatedEntries.length === 0) {
+      return `
+        ${actionsBarHtml}
+
+        <section class="flex flex-col items-center rounded-3xl border border-outline-variant/60 bg-surface-container-low px-5 py-10 text-center">
+          <span class="material-symbols-outlined mb-2 text-4xl text-primary">hub</span>
+          <h2 class="text-base font-bold text-on-surface">Consolidar Fechamentos de Vários Caixas</h2>
+          <p class="mt-1 max-w-md text-xs text-on-surface-variant">
+            Junte o fechamento de vários celulares em um só relatório: leia o <strong>QR Code</strong> presencialmente na entrega do dinheiro, toque nos <strong>links de WhatsApp</strong> recebidos ou importe arquivos <code>.json</code>.
+          </p>
+        </section>
+      `;
+    }
+
+    const report = buildConsolidatedReport(consolidatedEntries);
+    const totalDiff = formatCashDifferenceLabel(report.totalCashDifferenceCents);
+
+    const priorNoteHtml =
+      report.priorFiadoTotalCents > 0
+        ? `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-secondary-container/70 px-3.5 py-2 text-xs text-on-secondary-container">
+            <span class="font-semibold">
+              +${formatCentsToBRL(report.priorFiadoTotalCents)} recebidos de fiado anterior
+            </span>
+            <span>
+              ${SETTLED_PAYMENT_METHODS.filter((m) => report.priorFiadoReceipts[m] > 0)
+                .map((m) => `${PAYMENT_METHOD_LABELS[m]} ${formatCentsToBRL(report.priorFiadoReceipts[m])}`)
+                .join(' • ')}
+            </span>
+          </div>
+        `
+        : '';
+
+    const entriesListHtml = report.entries
+      .map((entry) => {
+        const { session } = entry;
+        const closing = session.closing;
+        if (!closing) {
+          return '';
+        }
+        const diff = formatCashDifferenceLabel(closing.cashDifferenceCents);
+        const title =
+          session.label || `Turno de ${new Date(session.openedAt).toLocaleDateString('pt-BR')}`;
+
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/40 py-2.5 last:border-b-0">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <p class="truncate text-sm font-bold text-on-surface">${escapeHtml(title)}</p>
+                <span class="rounded-full bg-surface-container-highest px-2 py-0.5 text-[10px] font-semibold text-on-surface-variant">
+                  ${entry.source === 'local' ? 'Este aparelho' : 'Importado'}
+                </span>
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${getDiffBadgeClasses(diff.status)}">
+                  ${escapeHtml(diff.label)}
+                </span>
+              </div>
+              <p class="text-xs text-on-surface-variant">
+                ${session.operatorName ? `${escapeHtml(session.operatorName)} • ` : ''}
+                Vendas: <span class="font-semibold text-on-surface">${formatCentsToBRL(closing.summary.totalRevenueCents)}</span>
+                • Contado: <span class="font-semibold text-on-surface">${formatCentsToBRL(closing.countedCashCents)}</span>
+                (${formatSessionDateTime(closing.closedAt)})
+              </p>
+            </div>
+            <md-icon-button
+              data-remove-consolidated="${escapeHtml(entry.id)}"
+              aria-label="Remover caixa da consolidação"
+            >
+              <span class="material-symbols-outlined text-[18px] text-error">close</span>
+            </md-icon-button>
+          </div>
+        `;
+      })
+      .join('');
+
+    const fiadoHtml =
+      report.fiadoDebtors.length === 0
+        ? ''
+        : `
+          <section class="rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+            <h2 class="mb-2 text-sm font-bold uppercase tracking-wide text-on-surface-variant">
+              Fiado — A Receber Consolidado
+            </h2>
+            <div>
+              ${report.fiadoDebtors
+                .map(
+                  (debtor) => `
+                    <div class="flex items-center justify-between border-b border-outline-variant/40 py-2 last:border-b-0">
+                      <span class="truncate pr-2 text-sm font-medium text-on-surface">${escapeHtml(debtor.debtorName)}</span>
+                      <span class="shrink-0 text-xs font-semibold text-primary">
+                        ${formatCentsToBRL(debtor.totalCents)} (${debtor.orderCount === 1 ? '1 ped.' : `${debtor.orderCount} peds.`})
+                      </span>
+                    </div>
+                  `,
+                )
+                .join('')}
+            </div>
+          </section>
+        `;
+
+    return `
+      ${actionsBarHtml}
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="rounded-3xl bg-primary-container p-3.5 text-on-primary-container">
+          <p class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Total Geral</p>
+          <p class="mt-0.5 text-xl font-bold">${formatCentsToBRL(report.totalRevenueCents)}</p>
+        </div>
+        <div class="rounded-3xl bg-secondary-container p-3.5 text-on-secondary-container">
+          <p class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Pedidos</p>
+          <p class="mt-0.5 text-xl font-bold">${report.totalOrders}</p>
+        </div>
+        <div class="rounded-3xl bg-surface-container-high p-3.5 text-on-surface">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">Caixas</p>
+          <p class="mt-0.5 text-xl font-bold">${report.closureCount}</p>
+        </div>
+      </div>
+
+      <section class="flex flex-col gap-3 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold uppercase tracking-wide text-on-surface-variant">
+            Conferência Geral de Dinheiro
+          </h2>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${getDiffBadgeClasses(totalDiff.status)}">
+            ${escapeHtml(totalDiff.label)}
+          </span>
+        </div>
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div class="rounded-2xl bg-surface-container p-3">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">Saldo Inicial</p>
+            <p class="mt-0.5 text-base font-bold text-on-surface">${formatCentsToBRL(report.totalOpeningCashCents)}</p>
+          </div>
+          <div class="rounded-2xl bg-surface-container p-3">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">Esperado</p>
+            <p class="mt-0.5 text-base font-bold text-on-surface">${formatCentsToBRL(report.totalExpectedCashCents)}</p>
+          </div>
+          <div class="rounded-2xl bg-primary-container/75 p-3 text-on-primary-container">
+            <p class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Contado Geral</p>
+            <p class="mt-0.5 text-base font-bold">${formatCentsToBRL(report.totalCountedCashCents)}</p>
+          </div>
+        </div>
+        ${priorNoteHtml}
+      </section>
+
+      <section class="rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+        <h2 class="mb-2 text-sm font-bold uppercase tracking-wide text-on-surface-variant">
+          Caixas Incluídos (${report.closureCount})
+        </h2>
+        <div>
+          ${entriesListHtml}
+        </div>
+      </section>
+
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section class="rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+          <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-on-surface-variant">
+            Por Forma de Pagamento (Geral)
+          </h2>
+          <div class="space-y-3">
+            ${renderPaymentMethodBars({
+              totalRevenueCents: report.totalRevenueCents,
+              totalOrders: report.totalOrders,
+              byPaymentMethod: report.byPaymentMethod,
+              productRanking: report.productRanking,
+              fiadoDebtors: [],
+            })}
+          </div>
+        </section>
+
+        <section class="rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+          <h2 class="mb-2 text-sm font-bold uppercase tracking-wide text-on-surface-variant">
+            Ranking Geral de Produtos
+          </h2>
+          <div>
+            ${renderProductRankingRows(report.productRanking, 'Nenhum item vendido nos caixas incluídos.')}
+          </div>
+        </section>
+      </div>
+
+      ${fiadoHtml}
+
+      <div class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+        <md-filled-button id="consolidate-whatsapp-btn">
+          <span slot="icon" class="material-symbols-outlined text-[18px]">share</span>
+          Compartilhar Geral no WhatsApp
+        </md-filled-button>
+
+        <md-outlined-button id="consolidate-copy-btn">
+          <span slot="icon" class="material-symbols-outlined text-[18px]">content_copy</span>
+          Copiar Resumo Geral
+        </md-outlined-button>
+
+        <md-text-button id="consolidate-clear-btn">
+          <span slot="icon" class="material-symbols-outlined text-[18px] text-error">delete_sweep</span>
+          <span class="text-error">Limpar Consolidação</span>
+        </md-text-button>
       </div>
     `;
   }

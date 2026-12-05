@@ -20,6 +20,7 @@ import {
   type SaleSummaryReport,
 } from '../../domain/types';
 import { escapeHtml, type UIController } from '../store/ui-controller';
+import { openShareClosureDialog } from './consolidation-dialogs';
 
 type MdDialogElement = HTMLElement & {
   show: () => void;
@@ -144,6 +145,7 @@ export function openOpenCashSessionDialog(
   let openingCashText = '0,00';
   let selectedQuickCents: number | null = 0;
   let submitting = false;
+  let pendingAfterClose: (() => void) | null = null;
 
   const activeChipClass =
     'rounded-full border border-primary bg-primary-container px-3 py-1.5 text-xs font-semibold text-on-primary-container transition-colors';
@@ -295,8 +297,10 @@ export function openOpenCashSessionDialog(
     }
 
     const openedSession = result.session;
+    pendingAfterClose = () => {
+      onOpened?.(openedSession);
+    };
     dialog?.close();
-    onOpened?.(openedSession);
   };
 
   [amountInput, labelInput, operatorInput].forEach((field) => {
@@ -318,6 +322,9 @@ export function openOpenCashSessionDialog(
 
   dialog?.addEventListener('closed', () => {
     host.innerHTML = '';
+    const cb = pendingAfterClose;
+    pendingAfterClose = null;
+    cb?.();
   });
 
   dialog?.show();
@@ -336,6 +343,7 @@ export function openCloseCashSessionDialog(
   const metrics = computeSessionMetrics(session, allSales);
   let countedCashText = '';
   let submitting = false;
+  let pendingAfterClose: (() => void) | null = null;
 
   const cashFromSales = metrics.report.byPaymentMethod.cash.totalCents;
   const cashFromPriorFiado = metrics.priorFiadoReceipts.cash;
@@ -499,8 +507,10 @@ export function openCloseCashSessionDialog(
     }
 
     const closedSession = result.session;
+    pendingAfterClose = () => {
+      onClosed?.(closedSession);
+    };
     dialog?.close();
-    onClosed?.(closedSession);
   };
 
   [countedInput, notesInput].forEach((field) => {
@@ -522,6 +532,9 @@ export function openCloseCashSessionDialog(
 
   dialog?.addEventListener('closed', () => {
     host.innerHTML = '';
+    const cb = pendingAfterClose;
+    pendingAfterClose = null;
+    cb?.();
   });
 
   updateDifferenceFeedback();
@@ -664,6 +677,11 @@ export function openClosureDetailDialog(
         }
       </div>
       <div slot="actions" class="flex flex-wrap items-center justify-end gap-2">
+        ${
+          config
+            ? `<md-outlined-button id="closure-detail-share">QR / Consolidar</md-outlined-button>`
+            : ''
+        }
         <md-text-button id="closure-detail-copy">Copiar</md-text-button>
         <md-filled-tonal-button id="closure-detail-whatsapp">WhatsApp</md-filled-tonal-button>
         <md-filled-button id="closure-detail-close">Fechar</md-filled-button>
@@ -672,8 +690,19 @@ export function openClosureDetailDialog(
   `;
 
   const dialog = host.querySelector<MdDialogElement>('#closure-detail-dialog');
+  let pendingAfterClose: (() => void) | null = null;
   const getText = (): string =>
     config ? formatSessionWhatsAppReport(config, session) : '';
+
+  host.querySelector<HTMLElement>('#closure-detail-share')?.addEventListener('click', () => {
+    if (!config) {
+      return;
+    }
+    pendingAfterClose = () => {
+      openShareClosureDialog(host, session, config, controller);
+    };
+    dialog?.close();
+  });
 
   host.querySelector<HTMLElement>('#closure-detail-copy')?.addEventListener('click', async () => {
     await copyReportText(getText(), controller, 'Fechamento copiado para a área de transferência!');
@@ -689,6 +718,9 @@ export function openClosureDetailDialog(
 
   dialog?.addEventListener('closed', () => {
     host.innerHTML = '';
+    const cb = pendingAfterClose;
+    pendingAfterClose = null;
+    cb?.();
   });
 
   dialog?.show();

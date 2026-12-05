@@ -78,6 +78,71 @@ export interface CashRegisterSession {
   closing?: CashSessionClosingData;
 }
 
+export interface CompactPaymentMethodSummary {
+  count: number;
+  totalCents: number;
+}
+
+export interface CompactFiadoDebtorSummary {
+  debtorName: string;
+  orderCount: number;
+  totalCents: number;
+}
+
+export interface ClosureShareSessionData {
+  id: string;
+  openedAt: number;
+  closedAt: number;
+  openingCashCents: number;
+  expectedCashCents: number;
+  countedCashCents: number;
+  cashDifferenceCents: number;
+  label?: string;
+  operatorName?: string;
+  closingNotes?: string;
+  priorFiadoReceipts: Record<SettledPaymentMethod, number>;
+  summary: {
+    totalRevenueCents: number;
+    totalOrders: number;
+    byPaymentMethod: Record<PaymentMethod, CompactPaymentMethodSummary>;
+    productRanking: ProductRankingItem[];
+    fiadoDebtors: CompactFiadoDebtorSummary[];
+  };
+}
+
+export interface ClosureSharePayload {
+  version: 1;
+  type: 'closure';
+  eventName: string;
+  organizationName: string;
+  session: ClosureShareSessionData;
+}
+
+export interface ConsolidatedClosureEntry {
+  id: string;
+  importedAt: number;
+  source: 'local' | 'imported';
+  eventName: string;
+  organizationName: string;
+  session: CashRegisterSession;
+}
+
+export interface ConsolidatedReport {
+  closureCount: number;
+  totalRevenueCents: number;
+  totalOrders: number;
+  totalOpeningCashCents: number;
+  totalExpectedCashCents: number;
+  totalCountedCashCents: number;
+  totalCashDifferenceCents: number;
+  priorFiadoReceipts: Record<SettledPaymentMethod, number>;
+  priorFiadoTotalCents: number;
+  byPaymentMethod: Record<PaymentMethod, PaymentMethodSummary>;
+  productRanking: ProductRankingItem[];
+  fiadoDebtors: CompactFiadoDebtorSummary[];
+  entries: ConsolidatedClosureEntry[];
+}
+
 export interface SharePayload {
   version: 1;
   config: Omit<AppConfig, 'id' | 'initialized' | 'colorMode'>;
