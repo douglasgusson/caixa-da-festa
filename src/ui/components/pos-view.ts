@@ -5,6 +5,8 @@ import { escapeHtml, type UIController, type UIState } from '../store/ui-control
 
 const ALL_CATEGORY = 'Todos';
 
+let clearConfirmTimer: number | undefined;
+
 /**
  * Renders the one-handed portrait POS view with product grid and thumb-zone controls.
  */
@@ -14,6 +16,10 @@ export function renderPosView(
   controller: UIController,
   onOpenPayment: () => void,
 ): void {
+  if (clearConfirmTimer !== undefined) {
+    window.clearTimeout(clearConfirmTimer);
+    clearConfirmTimer = undefined;
+  }
   const categories = [ALL_CATEGORY, ...(state.config?.categories ?? [])];
   const activeCategory = categories.includes(state.selectedCategory)
     ? state.selectedCategory
@@ -188,9 +194,42 @@ export function renderPosView(
     });
   });
 
-  container.querySelector<HTMLButtonElement>('#pos-clear-cart-btn')?.addEventListener('click', () => {
-    controller.clearCurrentCart();
-  });
+  const clearCartBtn = container.querySelector<HTMLButtonElement>('#pos-clear-cart-btn');
+  if (clearCartBtn) {
+    let armed = false;
+
+    const resetClearButton = (): void => {
+      armed = false;
+      if (clearConfirmTimer !== undefined) {
+        window.clearTimeout(clearConfirmTimer);
+        clearConfirmTimer = undefined;
+      }
+      clearCartBtn.className =
+        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant transition-all active:scale-95';
+      clearCartBtn.setAttribute('aria-label', 'Limpar carrinho');
+      clearCartBtn.innerHTML =
+        '<span class="material-symbols-outlined text-[20px]">delete_sweep</span>';
+    };
+
+    clearCartBtn.addEventListener('click', () => {
+      if (!armed) {
+        armed = true;
+        clearCartBtn.className =
+          'flex h-9 shrink-0 items-center gap-1 rounded-full bg-error-container px-2.5 text-xs font-bold text-on-error-container transition-all active:scale-95';
+        clearCartBtn.setAttribute('aria-label', 'Confirmar limpar carrinho');
+        clearCartBtn.innerHTML =
+          '<span class="material-symbols-outlined text-[18px]">delete_forever</span><span>Limpar?</span>';
+        clearConfirmTimer = window.setTimeout(resetClearButton, 3000);
+        return;
+      }
+
+      if (clearConfirmTimer !== undefined) {
+        window.clearTimeout(clearConfirmTimer);
+        clearConfirmTimer = undefined;
+      }
+      controller.clearCurrentCart();
+    });
+  }
 
   container.querySelector<HTMLElement>('#pos-checkout-btn')?.addEventListener('click', () => {
     if (totalItems > 0) {
