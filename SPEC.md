@@ -65,6 +65,7 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
 │   │   │   ├── onboarding-wizard.ts  # Guia de primeiro acesso (Criar, Importar ou Carregar Exemplo)
 │   │   │   ├── pos-view.ts           # Frente de caixa mobile (grade, filtros inferiores e carrinho)
 │   │   │   ├── payment-dialog.ts     # Modal M3 de pagamento com atalhos de notas e cálculo de troco
+│   │   │   ├── sales-view.ts         # Histórico de vendas com filtro por pagamento e estorno/remoção
 │   │   │   ├── report-view.ts        # Fechamento de caixa, cards de resumo e compartilhamento WhatsApp
 │   │   │   └── admin-view.ts         # Gestão de catálogo, toggle de esgotado, tema e exportação (PIN)
 │   │   └── store/
@@ -91,7 +92,7 @@ Todos os valores monetários devem ser representados como **inteiros em centavos
 ```typescript
 export type PaymentMethod = 'cash' | 'pix' | 'debit' | 'credit' | 'fiado';
 export type ColorSchemeMode = 'light' | 'dark';
-export type AppTab = 'pos' | 'report' | 'admin';
+export type AppTab = 'pos' | 'sales' | 'report' | 'admin';
 
 export interface AppConfig {
   id: 'default';
@@ -179,6 +180,7 @@ export interface IStorageRepository {
   getSales(): Promise<Sale[]>;
   addSale(sale: Sale): Promise<void>;
   updateSales(sales: Sale[]): Promise<void>;
+  deleteSale(id: string): Promise<void>;
   clearSales(): Promise<void>;
   resetAllData(): Promise<void>;
 }
@@ -216,8 +218,8 @@ export interface IStorageRepository {
 
 ### 5.3. Interface Mobile Material Design 3 (`src/ui/`)
 - **Zero Layout Shift (CLS), Foco no Caixa & Zona do Polegar:**
-  - Header compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro, indicador discreto de status Online/Offline e menu compacto (`more_vert`) para acessar **Caixa**, **Fechamento** e **Gestão**, evitando que telas secundárias ocupem espaço permanente durante a venda.
-  - Nas telas secundárias (**Fechamento** e **Gestão**), o header exibe botão direto de retorno (`arrow_back`) para voltar ao **Caixa** em 1 toque.
+  - Header compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro, indicador discreto de status Online/Offline e menu compacto (`more_vert`) para acessar **Caixa**, **Vendas**, **Fechamento** e **Gestão**, evitando que telas secundárias ocupem espaço permanente durante a venda.
+  - Nas telas secundárias (**Vendas**, **Fechamento** e **Gestão**), o header exibe botão direto de retorno (`arrow_back`) para voltar ao **Caixa** em 1 toque.
 - **`onboarding-wizard.ts` (Primeiro Acesso):**
   - Exibido quando `!config?.initialized` e não há importação pendente.
   - Oferece 3 caminhos claros:
@@ -229,6 +231,8 @@ export interface IStorageRepository {
   - Produtos com `soldOut === true` ficam visualmente opacos, com badge **"Esgotado"** e toque bloqueado.
   - Filtro horizontal de categorias + barra resumida do carrinho (`Itens`, `Total`, botão `Cobrar`) fixos na base da tela.
   - `<md-dialog>` de pagamento exibindo exclusivamente os meios habilitados na configuração (`Dinheiro`, `Pix`, `Débito`, `Crédito`, `Fiado`), atalhos de notas (`Exato`, `R$ 10`, `R$ 20`, `R$ 50`, `R$ 100`) e cálculo instantâneo de **Troco** quando `Dinheiro` estiver habilitado, além de campo obrigatório para **nome de quem ficou devendo** quando `Fiado` for selecionado.
+- **`sales-view.ts` (Histórico de Vendas):**
+  - Lista cronológica (mais recentes primeiro) com resumo de quantidade/total, filtros por forma de pagamento (`Todas`, `Dinheiro`, `Pix`, `Débito`, `Crédito`, `Fiado`), itens de cada pedido, troco/devedor e ação **Estornar / Remover** com diálogo de confirmação (protegido por PIN quando configurado) para vendas lançadas por engano ou devoluções.
 - **`report-view.ts` (Fechamento):**
   - Cards de faturamento total, quebra por método de pagamento, ranking de itens vendidos, lista **Fiado — A Receber** com ação **Quitar** (modal M3 para converter o fiado em `Dinheiro`, `Pix`, `Débito` ou `Crédito`, com cálculo de troco), botão **"Compartilhar no WhatsApp"** (`navigator.share` com fallback `https://wa.me/?text=...`) e **"Zerar Vendas"** (protegido por PIN).
 - **`admin-view.ts` (Gestão):**

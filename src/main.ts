@@ -18,6 +18,7 @@ import { OnboardingWizard } from './ui/components/onboarding-wizard';
 import { openPaymentDialog } from './ui/components/payment-dialog';
 import { renderPosView } from './ui/components/pos-view';
 import { renderReportView } from './ui/components/report-view';
+import { SalesView } from './ui/components/sales-view';
 import { escapeHtml, UIController, type UIState } from './ui/store/ui-controller';
 
 type MdDialogElement = HTMLElement & {
@@ -34,7 +35,12 @@ function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIContr
   const isDark =
     config?.colorMode === 'dark' || document.documentElement.dataset.colorMode === 'dark';
 
-  const secondaryTitle = state.activeTab === 'report' ? 'Fechamento' : 'Gestão';
+  const secondaryTitle =
+    state.activeTab === 'sales'
+      ? 'Vendas'
+      : state.activeTab === 'report'
+        ? 'Fechamento'
+        : 'Gestão';
 
   const leftContent = isSecondaryView
     ? `
@@ -73,11 +79,12 @@ function renderHeader(headerEl: HTMLElement, state: UIState, controller: UIContr
   const navItems: Array<{ id: AppTab; label: string; icon: string; badge?: number }> = [
     { id: 'pos', label: 'Caixa', icon: 'point_of_sale' },
     {
-      id: 'report',
-      label: 'Fechamento',
-      icon: 'assessment',
+      id: 'sales',
+      label: 'Vendas',
+      icon: 'history',
       badge: state.sales.length > 0 ? state.sales.length : undefined,
     },
+    { id: 'report', label: 'Fechamento', icon: 'assessment' },
     { id: 'admin', label: 'Gestão', icon: 'tune' },
   ];
 
@@ -353,6 +360,7 @@ function bootstrap(): void {
   controller = new UIController(repository, pwaManager);
 
   const onboardingWizard = new OnboardingWizard();
+  const salesView = new SalesView();
   const adminView = new AdminView();
 
   registerAppSW({
@@ -426,6 +434,8 @@ function bootstrap(): void {
         renderPosView(mainEl, state, controller, () => {
           openPaymentDialog(paymentDialogEl, controller);
         });
+      } else if (state.activeTab === 'sales') {
+        salesView.render(mainEl, state, controller);
       } else if (state.activeTab === 'report') {
         renderReportView(mainEl, state, controller);
       } else {

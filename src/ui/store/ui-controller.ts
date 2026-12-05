@@ -638,6 +638,23 @@ export class UIController {
     return [];
   }
 
+  async deleteSale(saleId: string, pinInput?: string): Promise<{ ok: boolean; error?: string }> {
+    const requiredPin = this.state.config?.adminPin;
+    if (requiredPin && pinInput !== requiredPin) {
+      return { ok: false, error: 'PIN incorreto.' };
+    }
+
+    await this.repository.deleteSale(saleId);
+    const sales = await this.repository.getSales();
+
+    this.setState({
+      sales,
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+    this.showToast('Venda removida do histórico.', 'info');
+    return { ok: true };
+  }
+
   async clearAllSales(pinInput?: string): Promise<{ ok: boolean; error?: string }> {
     const requiredPin = this.state.config?.adminPin;
     if (requiredPin && pinInput !== requiredPin) {

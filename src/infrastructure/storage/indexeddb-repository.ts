@@ -261,6 +261,17 @@ export class IndexedDBRepository implements IStorageRepository {
     );
   }
 
+  async deleteSale(id: string): Promise<void> {
+    this.memorySales.delete(id);
+
+    await this.executeWithFallback(
+      async (db) => {
+        await db.delete('sales', id);
+      },
+      () => undefined,
+    );
+  }
+
   async clearSales(): Promise<void> {
     this.memorySales.clear();
 

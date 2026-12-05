@@ -13,6 +13,7 @@ export interface IStorageRepository {
   getSales(): Promise<Sale[]>;
   addSale(sale: Sale): Promise<void>;
   updateSales(sales: Sale[]): Promise<void>;
+  deleteSale(id: string): Promise<void>;
   clearSales(): Promise<void>;
   resetAllData(): Promise<void>;
   isUsingMemoryFallback(): boolean;

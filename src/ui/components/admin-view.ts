@@ -39,7 +39,7 @@ type MdSwitchElement = HTMLElement & {
  * Stateful Admin View preserving active sub-tab and form drafts across store updates.
  */
 export class AdminView {
-  private activeSection: AdminSection = 'products';
+  private activeSection: AdminSection = 'event';
   private importPreview: SharePayload | null = null;
   private importError = '';
   private previewThemeColor: string | null = null;
@@ -69,8 +69,8 @@ export class AdminView {
     }
 
     const sectionTabs: Array<{ id: AdminSection; label: string; icon: string }> = [
+      { id: 'event', label: 'Geral', icon: 'settings' },
       { id: 'products', label: 'Produtos', icon: 'inventory_2' },
-      { id: 'event', label: 'Evento & Tema', icon: 'palette' },
       { id: 'share', label: 'Compartilhar', icon: 'share' },
     ];
 
