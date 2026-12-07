@@ -1,9 +1,9 @@
 {
-  "name": "caixa-da-cantina",
+  "name": "caixa-da-quermesse",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "PDV offline-first e white-label para cantinas comunitárias",
+  "description": "Frente de caixa gratuito e sem internet para quermesses e festas comunitárias",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",

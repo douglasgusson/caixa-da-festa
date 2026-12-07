@@ -22,7 +22,7 @@ import { UIController } from '../src/ui/store/ui-controller';
 
 const mountedControllers: UIController[] = [];
 
-async function mountTestApp(initialEntries: string[] = ['/']) {
+async function mountTestApp(initialEntries: string[] = ['/app']) {
   const repository = new IndexedDBRepository({
     dbName: `ui-flow-${Date.now()}-${Math.random()}`,
   });
@@ -53,15 +53,15 @@ describe('React UI critical flows', () => {
   it('walks through onboarding, cash opening, cash & fiado checkout, partial fiado settlement, cash closing, and consolidation', async () => {
     const { router } = await mountTestApp();
 
-    // 1. Onboarding: redirected to /onboarding, load sample event -> back to /
+    // 1. Onboarding: redirected to /app/onboarding, load sample event -> back to /app
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/onboarding');
+      expect(router.state.location.pathname).toBe('/app/onboarding');
     });
     const sampleBtn = await screen.findByText('Quero só testar o aplicativo');
     fireEvent.click(sampleBtn);
 
     expect(await screen.findByText('Caixa fechado')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/app');
     expect(screen.getByText('Pastel de Carne')).toBeInTheDocument();
 
     // 2. Open cash register with R$ 100,00 initial balance and shift label
@@ -106,21 +106,21 @@ describe('React UI critical flows', () => {
       expect(screen.getByText('Carrinho vazio')).toBeInTheDocument();
     });
 
-    // 5. Navigate to Sales history (lazy Data route /vendas)
+    // 5. Navigate to Sales history (lazy Data route /app/vendas)
     fireEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Vendas/ }));
 
     expect(await screen.findByText('2 vendas')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/vendas');
+    expect(router.state.location.pathname).toBe('/app/vendas');
     expect(screen.getByText('R$ 24,00')).toBeInTheDocument();
     expect(screen.getByText('Fiado: Maria')).toBeInTheDocument();
 
-    // 6. Navigate to Fechamento (lazy Data route /fechamento/atual), verify Caixa Aberto and partially settle Maria's fiado
+    // 6. Navigate to Fechamento (lazy Data route /app/fechamento/atual), verify Caixa Aberto and partially settle Maria's fiado
     fireEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Fechamento/ }));
 
     expect(await screen.findByText('Caixa Aberto')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/fechamento/atual');
+    expect(router.state.location.pathname).toBe('/app/fechamento/atual');
     expect(screen.getByText('R$ 114,00')).toBeInTheDocument(); // 100 initial + 14 cash
 
     fireEvent.click(screen.getByRole('button', { name: 'Receber' }));
@@ -150,7 +150,7 @@ describe('React UI critical flows', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(router.state.location.pathname).toBe('/fechamento/historico');
+    expect(router.state.location.pathname).toBe('/app/fechamento/historico');
     expect(screen.getByRole('link', { name: 'Fechamentos (1)' })).toBeInTheDocument();
 
     // Streamlined card actions: Detalhes + Enviar + Remover fechamento icon (no cluttered WhatsApp/Copiar)
@@ -184,7 +184,7 @@ describe('React UI critical flows', () => {
     // 8. Consolidate the local closed session cleanly without duplication
     fireEvent.click(screen.getByRole('link', { name: 'Consolidar (0)' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Incluir (+1)' }));
-    expect(router.state.location.pathname).toBe('/fechamento/consolidar');
+    expect(router.state.location.pathname).toBe('/app/fechamento/consolidar');
 
     expect(await screen.findByRole('link', { name: 'Consolidar (1)' })).toBeInTheDocument();
     expect(screen.getByText('Caixas Incluídos (1)')).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe('React UI critical flows', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: /Gestão/ }));
 
     const orgInput = await screen.findByLabelText('Igreja ou Instituição');
-    expect(router.state.location.pathname).toBe('/gestao/geral');
+    expect(router.state.location.pathname).toBe('/app/gestao/geral');
     const geralCard = orgInput.closest('.rounded-3xl');
     expect(geralCard).toHaveClass('w-full');
     expect(geralCard).not.toHaveClass('max-w-3xl');
@@ -217,7 +217,7 @@ describe('React UI critical flows', () => {
     const switchBtn = await screen.findByRole('switch', {
       name: 'Marcar Pastel de Carne como esgotado',
     });
-    expect(router.state.location.pathname).toBe('/gestao/produtos');
+    expect(router.state.location.pathname).toBe('/app/gestao/produtos');
     fireEvent.click(switchBtn);
     await waitFor(() => {
       expect(switchBtn).toHaveAttribute('aria-checked', 'true');
@@ -225,39 +225,39 @@ describe('React UI critical flows', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Voltar ao caixa' }));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
+      expect(router.state.location.pathname).toBe('/app');
       expect(screen.getByRole('button', { name: /Pastel de Carne/ })).toBeDisabled();
     });
   });
 
   it('handles Data Mode guards, browser back navigation, fallback redirect, and #closure import routing', async () => {
-    // 1. Deep link while uninitialized redirects cleanly to /onboarding
-    const { router } = await mountTestApp(['/gestao/produtos']);
+    // 1. Deep link while uninitialized redirects cleanly to /app/onboarding
+    const { router } = await mountTestApp(['/app/gestao/produtos']);
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/onboarding');
+      expect(router.state.location.pathname).toBe('/app/onboarding');
     });
 
     // 2. Initialize sample event and test navigating between routes + back (-1)
     fireEvent.click(await screen.findByText('Quero só testar o aplicativo'));
     expect(await screen.findByText('Pastel de Carne')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/app');
 
-    await router.navigate('/vendas');
+    await router.navigate('/app/vendas');
     expect(await screen.findByText('0 vendas')).toBeInTheDocument();
 
-    await router.navigate('/fechamento/consolidar');
+    await router.navigate('/app/fechamento/consolidar');
     expect(await screen.findByRole('button', { name: /Ler QR Code/ })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/fechamento/consolidar');
+    expect(router.state.location.pathname).toBe('/app/fechamento/consolidar');
 
     await router.navigate(-1);
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/vendas');
+      expect(router.state.location.pathname).toBe('/app/vendas');
     });
 
-    // 3. Unknown route redirects cleanly back to POS /
-    await router.navigate('/rota-inexistente');
+    // 3. Unknown /app route redirects cleanly back to POS /app
+    await router.navigate('/app/rota-inexistente');
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
+      expect(router.state.location.pathname).toBe('/app');
     });
 
     // 4. Incoming #closure= link opens modal and redirects to /fechamento/consolidar upon confirmation
@@ -302,12 +302,12 @@ describe('React UI critical flows', () => {
     fireEvent.click(within(closureDialog).getByRole('button', { name: 'Somar na Consolidação' }));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/fechamento/consolidar');
+      expect(router.state.location.pathname).toBe('/app/fechamento/consolidar');
     });
     expect(await screen.findByText('Caixas Incluídos (1)')).toBeInTheDocument();
   });
 
-  it('supports Volunteer onboarding, #import= arrival flow, and isolated /voluntarios menu shortcut', async () => {
+  it('supports Volunteer onboarding, #import= arrival flow, and isolated /app/voluntarios menu shortcut', async () => {
     const { router } = await mountTestApp();
 
     // 1. Onboarding role selection: Volunteer option opens guided camera/WhatsApp setup
@@ -331,16 +331,16 @@ describe('React UI critical flows', () => {
     fireEvent.click(within(welcomeDialog).getByRole('button', { name: 'Começar a Vender' }));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
+      expect(router.state.location.pathname).toBe('/app');
     });
     expect(await screen.findByText('Pastel de Carne')).toBeInTheDocument();
 
-    // 3. Direct shortcut in top menu opens isolated /voluntarios route
+    // 3. Direct shortcut in top menu opens isolated /app/voluntarios route
     fireEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Voluntários/ }));
 
     expect(await screen.findByText('Adicionar Voluntário')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/voluntarios');
+    expect(router.state.location.pathname).toBe('/app/voluntarios');
 
     // 4. Step "Voluntário está aqui comigo" renders inline QR + 2-step guide
     fireEvent.click(screen.getByRole('button', { name: /Voluntário está aqui comigo/ }));
@@ -365,10 +365,70 @@ describe('React UI critical flows', () => {
       screen.getByRole('button', { name: 'Salvar cópia com logo (.json)' }),
     ).toBeInTheDocument();
 
-    // 7. Legacy /gestao/compartilhar redirects cleanly to /voluntarios
-    await router.navigate('/gestao/compartilhar');
+    // 7. Legacy /app/gestao/compartilhar redirects cleanly to /app/voluntarios
+    await router.navigate('/app/gestao/compartilhar');
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/voluntarios');
+      expect(router.state.location.pathname).toBe('/app/voluntarios');
     });
+  });
+
+  it('renders public landing page at /, runs interactive mini-caixa, avoids jargon, and handles #import= redirect', async () => {
+    const { router } = await mountTestApp(['/']);
+
+    // 1. Stays on / without redirecting to /app/onboarding and displays Caixa da Quermesse
+    expect(await screen.findByText(/O caixa rápido e sem internet/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+
+    const pageText = document.body.textContent ?? '';
+    expect(pageText).toContain('Caixa da Quermesse');
+    expect(pageText).not.toMatch(/\b(PWA|offline-first|IndexedDB)\b/i);
+
+    // 2. Interactive mini-caixa adds items, simulates checkout, and clears
+    expect(screen.getByText('R$ 22,00')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Espetinho/ }));
+    expect(screen.getByText('R$ 34,00')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar →' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Venda de R$ 34,00 simulada!');
+    expect(screen.getByText('R$ 0,00')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Pastel/ }));
+    expect(screen.getByText('1 item')).toBeInTheDocument();
+    expect(screen.getAllByText('R$ 8,00')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+    expect(screen.getByText('R$ 0,00')).toBeInTheDocument();
+
+    // 3. Clicking "Testar festa de exemplo" loads sample event and goes to /app
+    fireEvent.click(screen.getByRole('button', { name: 'Testar festa de exemplo' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app');
+    });
+    expect(await screen.findByText('Pastel de Carne')).toBeInTheDocument();
+
+    // 4. Revisiting / when already initialized shows "Abrir meu caixa" without resetting event
+    await router.navigate('/');
+    expect(await screen.findByRole('button', { name: 'Continuar no meu caixa' })).toBeInTheDocument();
+    const [openMyPosBtn] = screen.getAllByRole('button', { name: 'Abrir meu caixa' });
+    expect(screen.queryByRole('button', { name: 'Testar festa de exemplo' })).not.toBeInTheDocument();
+    fireEvent.click(openMyPosBtn);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app');
+    });
+
+    // 5. Opening / with #import= redirects to /app and displays import dialog
+    await router.navigate('/');
+    await screen.findByRole('button', { name: 'Continuar no meu caixa' });
+    const sample = createSampleEvent();
+    const shareUrl = buildShareUrl(
+      createSharePayload(sample.config, sample.products, false),
+      'https://quermesse.example.com/app',
+    );
+    window.location.hash = `#${shareUrl.split('#')[1]}`;
+    fireEvent(window, new Event('hashchange'));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app');
+    });
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

@@ -96,7 +96,7 @@ describe('share-service', () => {
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     const filename = exportJsonFile(baseConfig, baseProducts);
-    expect(filename).toBe('cantina-festa-junina-2026.json');
+    expect(filename).toBe('quermesse-festa-junina-2026.json');
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMatches, useNavigate } from 'react-router';
 import { getActiveSession } from '../../domain/cash-session';
-import { IconButton } from '../primitives';
+import { BrandLogo, IconButton } from '../primitives';
 import type { NavKey, RouteHandle } from '../router/routes';
 import { useAppState, useController } from '../store/controller-context';
 
@@ -56,10 +56,10 @@ export function AppHeader() {
     badge?: string | number;
     badgeTone?: 'open' | 'closed' | 'neutral';
   }> = [
-    { id: 'pos', to: '/', label: 'Caixa', icon: 'point_of_sale' },
+    { id: 'pos', to: '/app', label: 'Caixa', icon: 'point_of_sale' },
     {
       id: 'sales',
-      to: '/vendas',
+      to: '/app/vendas',
       label: 'Vendas',
       icon: 'history',
       badge: sessionSalesCount > 0 ? sessionSalesCount : undefined,
@@ -67,14 +67,14 @@ export function AppHeader() {
     },
     {
       id: 'report',
-      to: '/fechamento/atual',
+      to: '/app/fechamento/atual',
       label: 'Fechamento',
       icon: 'assessment',
       badge: activeSession ? 'Aberto' : 'Fechado',
       badgeTone: activeSession ? 'open' : 'closed',
     },
-    { id: 'volunteers', to: '/voluntarios', label: 'Voluntários', icon: 'group_add' },
-    { id: 'admin', to: '/gestao/geral', label: 'Gestão', icon: 'tune' },
+    { id: 'volunteers', to: '/app/voluntarios', label: 'Voluntários', icon: 'group_add' },
+    { id: 'admin', to: '/app/gestao/geral', label: 'Gestão', icon: 'tune' },
   ];
 
   return (
@@ -85,7 +85,7 @@ export function AppHeader() {
             <IconButton
               icon="arrow_back"
               aria-label="Voltar ao caixa"
-              onClick={() => void navigate('/')}
+              onClick={() => void navigate('/app')}
             />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold leading-tight text-on-surface">
@@ -105,16 +105,14 @@ export function AppHeader() {
                 className="h-9 w-9 shrink-0 rounded-xl object-cover shadow-xs"
               />
             ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary-container">
-                <span className="material-symbols-outlined text-[20px]">point_of_sale</span>
-              </div>
+              <BrandLogo className="h-9 w-9 shrink-0 rounded-xl shadow-xs" />
             )}
             <div className="min-w-0">
               <p className="truncate text-sm font-bold leading-tight text-on-surface">
-                {isInitialized && config ? config.eventName : 'Caixa da Cantina'}
+                {isInitialized && config ? config.eventName : 'Caixa da Quermesse'}
               </p>
               <p className="truncate text-[11px] leading-tight text-on-surface-variant">
-                {isInitialized && config ? config.organizationName : 'PDV Offline-First'}
+                {isInitialized && config ? config.organizationName : 'Rápido e sem internet'}
               </p>
             </div>
           </div>

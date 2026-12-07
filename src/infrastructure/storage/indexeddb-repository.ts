@@ -37,7 +37,7 @@ export interface IndexedDBRepositoryOptions {
   onFallback?: (error: unknown) => void;
 }
 
-const DEFAULT_DB_NAME = 'caixa-cantina-db';
+const DEFAULT_DB_NAME = 'caixa-quermesse-db';
 const DB_VERSION = 3;
 
 /**

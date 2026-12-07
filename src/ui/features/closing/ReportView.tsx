@@ -56,9 +56,9 @@ export function ReportView() {
   const requiresPin = Boolean(config?.adminPin);
 
   const tabs = [
-    { to: '/fechamento/atual', label: 'Caixa Atual' },
-    { to: '/fechamento/historico', label: `Fechamentos (${closedSessions.length})` },
-    { to: '/fechamento/consolidar', label: `Consolidar (${state.consolidatedClosures.length})` },
+    { to: '/app/fechamento/atual', label: 'Caixa Atual' },
+    { to: '/app/fechamento/historico', label: `Fechamentos (${closedSessions.length})` },
+    { to: '/app/fechamento/consolidar', label: `Consolidar (${state.consolidatedClosures.length})` },
   ];
 
   const outletContext: ReportOutletContext = {
@@ -104,7 +104,7 @@ export function ReportView() {
         allSales={state.sales}
         onClose={() => setActiveModal(null)}
         onClosed={(closedSession) => {
-          void navigate('/fechamento/historico');
+          void navigate('/app/fechamento/historico');
           setActiveModal({ type: 'detail', session: closedSession });
         }}
       />
@@ -211,7 +211,7 @@ export function ReportCurrentRoute() {
       config={config}
       fiadoDebtors={globalReport.fiadoDebtors}
       onOpenCash={() => openModal({ type: 'open-cash' })}
-      onGoHistory={() => void navigate('/fechamento/historico')}
+      onGoHistory={() => void navigate('/app/fechamento/historico')}
       onSettleFiado={(debtor) => openModal({ type: 'settle-fiado', debtor })}
     />
   );
@@ -228,7 +228,7 @@ export function ReportHistoryRoute() {
     <ClosureHistoryList
       closedSessions={closedSessions}
       config={config}
-      onGoCurrent={() => void navigate('/fechamento/atual')}
+      onGoCurrent={() => void navigate('/app/fechamento/atual')}
       onDetail={(session) => openModal({ type: 'detail', session })}
       onShareQr={(session) => openModal({ type: 'share-qr', session })}
       onDelete={(sessionId) => openModal({ type: 'delete-closure', sessionId })}

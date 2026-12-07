@@ -82,7 +82,7 @@ export function ClosedSessionEmptyView({
               <Button
                 variant="tonal"
                 onClick={() =>
-                  void shareReportText(`Resumo - ${config?.eventName ?? 'Cantina'}`, legacyText)
+                  void shareReportText(`Resumo - ${config?.eventName ?? 'Quermesse'}`, legacyText)
                 }
               >
                 WhatsApp

@@ -1,3 +1,4 @@
+export { BrandLogo, type BrandLogoProps } from './BrandLogo';
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Chip, type ChipProps } from './Chip';
 export { CurrencyInput, type CurrencyInputProps } from './CurrencyInput';

@@ -11,15 +11,16 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'Caixa da Cantina',
+        name: 'Caixa da Quermesse',
         short_name: 'Caixa',
-        description: 'PDV offline-first e white-label para cantinas comunitárias',
+        description:
+          'Frente de caixa rápido, gratuito e sem internet para quermesses, paróquias e festas comunitárias',
         theme_color: '#1e40af',
         background_color: '#f8fafc',
         display: 'standalone',
         orientation: 'any',
         lang: 'pt-BR',
-        start_url: '/',
+        start_url: '/app',
         scope: '/',
         icons: [
           {
@@ -43,7 +44,7 @@ export default defineConfig({
         ],
         file_handlers: [
           {
-            action: '/',
+            action: '/app',
             accept: {
               'application/json': ['.json'],
             },
@@ -53,6 +54,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globIgnores: ['**/og-image.png'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

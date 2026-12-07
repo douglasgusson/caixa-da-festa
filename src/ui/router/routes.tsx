@@ -64,7 +64,7 @@ export function RouteErrorBoundary() {
           <p className="mt-1 text-sm text-on-surface-variant">{detail}</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Button onClick={() => void navigate('/')}>Voltar ao Caixa</Button>
+          <Button onClick={() => void navigate('/app')}>Voltar ao Caixa</Button>
           <Button variant="outlined" onClick={() => window.location.reload()}>
             Recarregar
           </Button>
@@ -75,7 +75,7 @@ export function RouteErrorBoundary() {
 }
 
 /**
- * Protects operational routes so uninitialized devices are redirected to `/onboarding`.
+ * Protects operational routes so uninitialized devices are redirected to `/app/onboarding`.
  */
 export function RequireInitialized() {
   const state = useAppState();
@@ -83,13 +83,13 @@ export function RequireInitialized() {
     return <CenteredLoading />;
   }
   if (!state.config?.initialized) {
-    return <Navigate to="/onboarding" replace />;
+    return <Navigate to="/app/onboarding" replace />;
   }
   return <Outlet />;
 }
 
 /**
- * Protects `/onboarding` so already-configured devices go straight to the POS.
+ * Protects `/app/onboarding` so already-configured devices go straight to the POS.
  */
 export function RequireUninitialized() {
   const state = useAppState();
@@ -97,7 +97,7 @@ export function RequireUninitialized() {
     return <CenteredLoading />;
   }
   if (state.config?.initialized) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/app" replace />;
   }
   return <Outlet />;
 }
@@ -109,6 +109,14 @@ export function createAppRoutes(): RouteObject[] {
   return [
     {
       path: '/',
+      ErrorBoundary: RouteErrorBoundary,
+      HydrateFallback: RouteHydrateFallback,
+      lazy: async () => ({
+        Component: (await import('../features/landing/LandingView')).LandingView,
+      }),
+    },
+    {
+      path: '/app',
       Component: AppShell,
       ErrorBoundary: RouteErrorBoundary,
       HydrateFallback: RouteHydrateFallback,
@@ -204,7 +212,7 @@ export function createAppRoutes(): RouteObject[] {
                 },
                 {
                   path: 'compartilhar',
-                  element: <Navigate to="/voluntarios" replace />,
+                  element: <Navigate to="/app/voluntarios" replace />,
                 },
               ],
             },
@@ -212,9 +220,13 @@ export function createAppRoutes(): RouteObject[] {
         },
         {
           path: '*',
-          element: <Navigate to="/" replace />,
+          element: <Navigate to="/app" replace />,
         },
       ],
+    },
+    {
+      path: '*',
+      element: <Navigate to="/" replace />,
     },
   ];
 }

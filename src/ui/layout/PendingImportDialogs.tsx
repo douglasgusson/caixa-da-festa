@@ -42,7 +42,7 @@ export function PendingImportDialogs() {
             <Button
               onClick={async () => {
                 await controller.confirmPendingImport();
-                void navigate('/', { replace: true });
+                void navigate('/app', { replace: true });
               }}
             >
               {isFirstSetup ? 'Começar a Vender' : 'Atualizar Cardápio'}
@@ -115,7 +115,7 @@ export function PendingImportDialogs() {
             <Button
               onClick={async () => {
                 await controller.confirmPendingClosureImport();
-                void navigate('/fechamento/consolidar');
+                void navigate('/app/fechamento/consolidar');
               }}
             >
               {alreadyIncluded ? 'Ver Consolidação' : 'Somar na Consolidação'}
