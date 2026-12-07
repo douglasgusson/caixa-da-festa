@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import type { SharePayload } from '../../../domain/types';
 import { Button, TextField } from '../../primitives';
 import { useController } from '../../store/controller-context';
@@ -8,6 +9,7 @@ import { useController } from '../../store/controller-context';
  */
 export function ShareTab() {
   const controller = useController();
+  const navigate = useNavigate();
   const [importText, setImportText] = useState('');
   const [importPreview, setImportPreview] = useState<SharePayload | null>(null);
   const [importError, setImportError] = useState('');
@@ -99,6 +101,7 @@ export function ShareTab() {
                   const payload = importPreview;
                   setImportPreview(null);
                   await controller.applyImportedPayload(payload);
+                  void navigate('/', { replace: true });
                 }}
               >
                 Aplicar Importação

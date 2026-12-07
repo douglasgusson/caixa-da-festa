@@ -11,6 +11,7 @@ import {
 } from '../../../infrastructure/share/closure-share-service';
 import { Button, Dialog } from '../../primitives';
 import { useController } from '../../store/controller-context';
+import { getAppBaseUrl } from '../../store/ui-controller';
 
 export interface ShareClosureDialogProps {
   open: boolean;
@@ -38,7 +39,7 @@ export default function ShareClosureDialog({
       return null;
     }
     const payload = createClosureSharePayload(config, session);
-    const baseUrl = window.location.origin + window.location.pathname;
+    const baseUrl = getAppBaseUrl();
     const shareUrl = buildClosureShareUrl(payload, baseUrl);
     const inviteText = buildClosureWhatsAppInvite(payload, shareUrl);
     const fitsQr = isWithinQrLimit(shareUrl);

@@ -19,8 +19,8 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'any',
         lang: 'pt-BR',
-        start_url: './',
-        scope: './',
+        start_url: '/',
+        scope: '/',
         icons: [
           {
             src: 'icon-192.png',
@@ -43,7 +43,7 @@ export default defineConfig({
         ],
         file_handlers: [
           {
-            action: './',
+            action: '/',
             accept: {
               'application/json': ['.json'],
             },
@@ -51,6 +51,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
@@ -82,6 +83,26 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'm3-color',
+              test: /node_modules[\\/]@material[\\/]material-color-utilities[\\/]/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}'],

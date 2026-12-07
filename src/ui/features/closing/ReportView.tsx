@@ -1,8 +1,8 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { NavLink, Outlet, useNavigate, useOutletContext } from 'react-router';
 import { getActiveSession, getClosedSessions } from '../../../domain/cash-session';
 import { buildSaleSummaryReport } from '../../../domain/report-aggregator';
-import type { CashRegisterSession, FiadoDebtorSummary } from '../../../domain/types';
-import type { ReportSubTab } from '../../layout/AppShell';
+import type { AppConfig, CashRegisterSession, FiadoDebtorSummary } from '../../../domain/types';
 import { PinConfirmDialog } from '../../primitives';
 import { useAppState, useController } from '../../store/controller-context';
 import { ImportClosureDialog } from '../consolidation/ImportClosureDialog';
@@ -31,18 +31,22 @@ type ReportModalState =
   | { type: 'import-closure' }
   | { type: 'clear-consolidate' };
 
-export interface ReportViewProps {
-  subTab: ReportSubTab;
-  onSubTabChange: (tab: ReportSubTab) => void;
+export interface ReportOutletContext {
+  activeSession: CashRegisterSession | undefined;
+  closedSessions: CashRegisterSession[];
+  globalReport: ReturnType<typeof buildSaleSummaryReport>;
+  config: AppConfig | undefined;
+  openModal: (modal: ReportModalState) => void;
 }
 
 /**
- * Cash Closing & Consolidation view with three sub-tabs ("Caixa Atual",
+ * Cash Closing & Consolidation layout with three nested routes ("Caixa Atual",
  * "Fechamentos", "Consolidar") and lazy-loaded QR/camera modals.
  */
-export function ReportView({ subTab, onSubTabChange }: ReportViewProps) {
+export function ReportView() {
   const controller = useController();
   const state = useAppState();
+  const navigate = useNavigate();
   const [activeModal, setActiveModal] = useState<ReportModalState>(null);
 
   const activeSession = getActiveSession(state.sessions);
@@ -51,80 +55,42 @@ export function ReportView({ subTab, onSubTabChange }: ReportViewProps) {
   const config = state.config;
   const requiresPin = Boolean(config?.adminPin);
 
-  const tabs: Array<{ id: ReportSubTab; label: string }> = [
-    { id: 'current', label: 'Caixa Atual' },
-    { id: 'history', label: `Fechamentos (${closedSessions.length})` },
-    { id: 'consolidate', label: `Consolidar (${state.consolidatedClosures.length})` },
+  const tabs = [
+    { to: '/fechamento/atual', label: 'Caixa Atual' },
+    { to: '/fechamento/historico', label: `Fechamentos (${closedSessions.length})` },
+    { to: '/fechamento/consolidar', label: `Consolidar (${state.consolidatedClosures.length})` },
   ];
+
+  const outletContext: ReportOutletContext = {
+    activeSession,
+    closedSessions,
+    globalReport,
+    config,
+    openModal: setActiveModal,
+  };
 
   return (
     <>
       <div className="flex flex-col gap-4 pb-6">
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
-          {tabs.map((tab) => {
-            const active = subTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => onSubTabChange(tab.id)}
-                className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                  active
+          {tabs.map((tab) => (
+            <NavLink
+              key={tab.to}
+              to={tab.to}
+              className={({ isActive }) =>
+                `shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                  isActive
                     ? 'bg-primary text-on-primary shadow-sm'
                     : 'border border-outline-variant bg-surface-container-low text-on-surface-variant'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+                }`
+              }
+            >
+              {tab.label}
+            </NavLink>
+          ))}
         </div>
 
-        {subTab === 'current' ? (
-          activeSession ? (
-            <ActiveSessionView
-              session={activeSession}
-              allSales={state.sales}
-              config={config}
-              fiadoDebtors={globalReport.fiadoDebtors}
-              onCloseCash={(session) => setActiveModal({ type: 'close-cash', session })}
-              onSettleFiado={(debtor) => setActiveModal({ type: 'settle-fiado', debtor })}
-              onClearSales={() => setActiveModal({ type: 'clear-sales' })}
-            />
-          ) : (
-            <ClosedSessionEmptyView
-              allSales={state.sales}
-              closedCount={closedSessions.length}
-              config={config}
-              fiadoDebtors={globalReport.fiadoDebtors}
-              onOpenCash={() => setActiveModal({ type: 'open-cash' })}
-              onGoHistory={() => onSubTabChange('history')}
-              onSettleFiado={(debtor) => setActiveModal({ type: 'settle-fiado', debtor })}
-            />
-          )
-        ) : null}
-
-        {subTab === 'history' ? (
-          <ClosureHistoryList
-            closedSessions={closedSessions}
-            config={config}
-            onGoCurrent={() => onSubTabChange('current')}
-            onDetail={(session) => setActiveModal({ type: 'detail', session })}
-            onShareQr={(session) => setActiveModal({ type: 'share-qr', session })}
-            onDelete={(sessionId) => setActiveModal({ type: 'delete-closure', sessionId })}
-          />
-        ) : null}
-
-        {subTab === 'consolidate' ? (
-          <ConsolidateTab
-            consolidatedEntries={state.consolidatedClosures}
-            localClosedSessions={closedSessions}
-            config={config}
-            onScanQr={() => setActiveModal({ type: 'scan-qr' })}
-            onImportManual={() => setActiveModal({ type: 'import-closure' })}
-            onClearAll={() => setActiveModal({ type: 'clear-consolidate' })}
-          />
-        ) : null}
+        <Outlet context={outletContext} />
       </div>
 
       <OpenCashDialog
@@ -138,7 +104,7 @@ export function ReportView({ subTab, onSubTabChange }: ReportViewProps) {
         allSales={state.sales}
         onClose={() => setActiveModal(null)}
         onClosed={(closedSession) => {
-          onSubTabChange('history');
+          void navigate('/fechamento/historico');
           setActiveModal({ type: 'detail', session: closedSession });
         }}
       />
@@ -216,5 +182,75 @@ export function ReportView({ subTab, onSubTabChange }: ReportViewProps) {
         ) : null}
       </Suspense>
     </>
+  );
+}
+
+/**
+ * Nested route for `/fechamento/atual` (live cash session status or empty open prompt).
+ */
+export function ReportCurrentRoute() {
+  const state = useAppState();
+  const navigate = useNavigate();
+  const { activeSession, closedSessions, globalReport, config, openModal } =
+    useOutletContext<ReportOutletContext>();
+
+  return activeSession ? (
+    <ActiveSessionView
+      session={activeSession}
+      allSales={state.sales}
+      config={config}
+      fiadoDebtors={globalReport.fiadoDebtors}
+      onCloseCash={(session) => openModal({ type: 'close-cash', session })}
+      onSettleFiado={(debtor) => openModal({ type: 'settle-fiado', debtor })}
+      onClearSales={() => openModal({ type: 'clear-sales' })}
+    />
+  ) : (
+    <ClosedSessionEmptyView
+      allSales={state.sales}
+      closedCount={closedSessions.length}
+      config={config}
+      fiadoDebtors={globalReport.fiadoDebtors}
+      onOpenCash={() => openModal({ type: 'open-cash' })}
+      onGoHistory={() => void navigate('/fechamento/historico')}
+      onSettleFiado={(debtor) => openModal({ type: 'settle-fiado', debtor })}
+    />
+  );
+}
+
+/**
+ * Nested route for `/fechamento/historico` (immutable closed shift history).
+ */
+export function ReportHistoryRoute() {
+  const navigate = useNavigate();
+  const { closedSessions, config, openModal } = useOutletContext<ReportOutletContext>();
+
+  return (
+    <ClosureHistoryList
+      closedSessions={closedSessions}
+      config={config}
+      onGoCurrent={() => void navigate('/fechamento/atual')}
+      onDetail={(session) => openModal({ type: 'detail', session })}
+      onShareQr={(session) => openModal({ type: 'share-qr', session })}
+      onDelete={(sessionId) => openModal({ type: 'delete-closure', sessionId })}
+    />
+  );
+}
+
+/**
+ * Nested route for `/fechamento/consolidar` (multi-device shift consolidation).
+ */
+export function ReportConsolidateRoute() {
+  const state = useAppState();
+  const { closedSessions, config, openModal } = useOutletContext<ReportOutletContext>();
+
+  return (
+    <ConsolidateTab
+      consolidatedEntries={state.consolidatedClosures}
+      localClosedSessions={closedSessions}
+      config={config}
+      onScanQr={() => openModal({ type: 'scan-qr' })}
+      onImportManual={() => openModal({ type: 'import-closure' })}
+      onClearAll={() => openModal({ type: 'clear-consolidate' })}
+    />
   );
 }

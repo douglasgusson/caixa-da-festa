@@ -10,7 +10,7 @@ Aplicação web progressiva (PWA) **local-first** e **offline-first**, construí
 
 ## 2. Stack Tecnológica e Restrições Obrigatórias
 - **Gerenciador de Pacotes:** `pnpm` (usar sempre `pnpm` para scripts e dependências; nunca gerar `package-lock.json` ou `yarn.lock`; manter `pnpm-lock.yaml` atualizado para o CI).
-- **Bundler & Framework:** Vite + **React 19** + TypeScript (`strict: true`).
+- **Bundler, Framework & Roteamento:** Vite + **React 19** + **React Router** (`react-router`, Data Mode) + TypeScript (`strict: true`).
 - **Estilização:** Tailwind CSS v4 via `@tailwindcss/vite`.
   - Usar `@import "tailwindcss";` e `@theme { ... }` diretamente no `src/style.css`.
   - **Não criar `tailwind.config.js` ou `postcss.config.js`**.
@@ -38,6 +38,7 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
 │       └── ci.yml                    # Pipeline GitHub Actions (typecheck, test:coverage, build)
 ├── index.html                        # Viewport mobile, meta theme-color, fontes e shell inicial
 ├── vite.config.ts                    # Configuração @tailwindcss/vite + VitePWA + Vitest Coverage
+├── vercel.json                       # Rewrite SPA fallback (/ -> /index.html) para Vercel
 ├── package.json                      # Scripts dev, typecheck, test, test:coverage, build, preview
 ├── pnpm-lock.yaml                    # Lockfile obrigatório para --frozen-lockfile no CI
 ├── SPEC.md                           # Esta especificação
@@ -68,6 +69,8 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
 │   ├── ui/
 │   │   ├── primitives/               # Primitivos M3 em React (Button, Dialog, TextField, Switch, etc.)
 │   │   ├── layout/                   # Shell global (AppShell, AppHeader, AppBanners, ToastHost, Imports)
+│   │   ├── router/
+│   │   │   └── routes.tsx            # Árvore de rotas Data Mode, guards e lazy routes
 │   │   ├── features/
 │   │   │   ├── onboarding/           # OnboardingWizard.tsx (Criar, Importar ou Exemplo)
 │   │   │   ├── pos/                  # PosView.tsx + PaymentDialog.tsx (frente de caixa mobile)
@@ -104,7 +107,6 @@ Todos os valores monetários devem ser representados como **inteiros em centavos
 ```typescript
 export type PaymentMethod = 'cash' | 'pix' | 'debit' | 'credit' | 'fiado';
 export type ColorSchemeMode = 'light' | 'dark';
-export type AppTab = 'pos' | 'sales' | 'report' | 'admin';
 
 export interface AppConfig {
   id: 'default';
@@ -305,9 +307,10 @@ export interface IStorageRepository {
   - Integra com `window.launchQueue` (File Handling API) para abrir arquivos `.json` de configuração diretamente pelo sistema operacional.
   - Configura `registerSW` com aviso não-intrusivo quando houver atualização do app, evitando reload automático durante atendimento na fila.
 
-### 5.3. Interface React + Material Design 3 (`src/ui/`)
-- **Code Splitting & Modularização (`React.lazy`):**
-  - Telas secundárias (`SalesView`, `ReportView`, `AdminView`) e modais pesados com QR Code (`ShareClosureDialog`, `ScanQrDialog`) são carregados sob demanda com `React.lazy` + `Suspense`, mantendo o bundle inicial do **Caixa (PDV)** leve.
+### 5.3. Interface React + Roteamento Data Mode + Material Design 3 (`src/ui/`)
+- **Roteamento Data Mode & Code Splitting (`src/ui/router/routes.tsx`):**
+  - `createBrowserRouter` com rotas aninhadas (`/`, `/onboarding`, `/vendas`, `/fechamento/{atual,historico,consolidar}`, `/gestao/{geral,produtos,compartilhar}`), guards declarativos (`RequireInitialized` / `RequireUninitialized`), `ErrorBoundary`, `HydrateFallback`, metadados de barra superior via `handle` (`useMatches()`) e rewrite SPA em `vercel.json` + `navigateFallback: '/index.html'` no Workbox.
+  - Telas secundárias (`/vendas`, `/fechamento/*`, `/gestao/*`) usam propriedade `lazy` em nível de rota, e modais pesados com QR Code (`ShareClosureDialog`, `ScanQrDialog`) usam `React.lazy` + `Suspense`, mantendo o bundle inicial do **Caixa (PDV)** leve.
 - **Zero Layout Shift (CLS), Foco no Caixa & Zona do Polegar:**
   - `AppHeader.tsx` compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro, indicador discreto de status Online/Offline e menu compacto (`more_vert`) para acessar **Caixa**, **Vendas**, **Fechamento** e **Gestão**.
   - Nas telas secundárias (**Vendas**, **Fechamento** e **Gestão**), o header exibe botão direto de retorno (`arrow_back`) para voltar ao **Caixa** em 1 toque.
