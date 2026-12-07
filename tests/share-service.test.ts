@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AppConfig, Product } from '../src/domain/types';
 import {
   buildShareUrl,
+  buildShareWhatsAppInvite,
   createSharePayload,
   exportJsonFile,
   parseJson,
@@ -102,5 +103,21 @@ describe('share-service', () => {
 
     clickSpy.mockRestore();
     vi.unstubAllGlobals();
+  });
+
+  it('extracts #import= payload directly from multi-line WhatsApp invite text', () => {
+    const payload = createSharePayload(baseConfig, baseProducts, false);
+    const shareUrl = buildShareUrl(payload, 'https://cantina.example.com/');
+    const invite = buildShareWhatsAppInvite(baseConfig, baseProducts.length, shareUrl);
+
+    expect(invite).toContain('*Festa Junina 2026!*');
+    expect(invite).toContain('Paróquia São José');
+    expect(invite).toContain('1 produto.');
+    expect(invite).toContain('Começar a Vender');
+
+    const wrappedText = `${invite}\nQualquer dúvida me avise!`;
+    const parsed = parseShareInput(wrappedText);
+    expect(parsed.config.eventName).toBe('Festa Junina 2026!');
+    expect(parsed.products).toEqual(baseProducts);
   });
 });

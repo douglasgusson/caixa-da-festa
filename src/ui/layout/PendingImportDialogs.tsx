@@ -11,7 +11,8 @@ import { useAppState, useController } from '../store/controller-context';
 export function PendingImportDialogs() {
   const controller = useController();
   const navigate = useNavigate();
-  const { pendingImport, pendingClosureImport, consolidatedClosures } = useAppState();
+  const { config, pendingImport, pendingClosureImport, consolidatedClosures } = useAppState();
+  const isFirstSetup = !config?.initialized;
 
   const closureSession = pendingClosureImport?.session;
   const shiftTitle = closureSession
@@ -30,11 +31,13 @@ export function PendingImportDialogs() {
       <Dialog
         open={Boolean(pendingImport)}
         onClose={() => controller.cancelPendingImport()}
-        headline="Importar Evento Recebido?"
+        headline={
+          isFirstSetup ? 'Bem-vindo à equipe!' : 'Atualizar cardápio deste aparelho?'
+        }
         actions={
           <>
             <Button variant="text" onClick={() => controller.cancelPendingImport()}>
-              Cancelar
+              {isFirstSetup ? 'Agora não' : 'Cancelar'}
             </Button>
             <Button
               onClick={async () => {
@@ -42,7 +45,7 @@ export function PendingImportDialogs() {
                 void navigate('/', { replace: true });
               }}
             >
-              Importar
+              {isFirstSetup ? 'Começar a Vender' : 'Atualizar Cardápio'}
             </Button>
           </>
         }
@@ -50,22 +53,52 @@ export function PendingImportDialogs() {
         {pendingImport ? (
           <div className="space-y-3">
             <p className="text-sm text-on-surface-variant">
-              Este link/arquivo irá substituir a configuração e o catálogo de produtos atuais:
+              {isFirstSetup
+                ? 'Você recebeu o cardápio pronto para ajudar no caixa:'
+                : 'Os produtos e preços deste aparelho serão atualizados para a versão abaixo. Suas vendas já registradas não serão apagadas.'}
             </p>
-            <div className="flex items-center gap-3 rounded-2xl bg-surface-container-low p-3">
-              <span
-                className="h-8 w-8 shrink-0 rounded-full"
-                style={{ background: pendingImport.config.themeColor }}
-              />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-on-surface">
-                  {pendingImport.config.eventName}
-                </p>
-                <p className="truncate text-xs text-on-surface-variant">
-                  {pendingImport.config.organizationName} • {pendingImport.products.length} produtos
-                </p>
+            <div className="space-y-2.5 rounded-2xl bg-surface-container-low p-3.5">
+              <div className="flex items-center gap-3">
+                <span
+                  className="h-8 w-8 shrink-0 rounded-full"
+                  style={{ background: pendingImport.config.themeColor }}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-on-surface">
+                    {pendingImport.config.eventName}
+                  </p>
+                  <p className="truncate text-xs text-on-surface-variant">
+                    {pendingImport.config.organizationName} • {pendingImport.products.length}{' '}
+                    {pendingImport.products.length === 1 ? 'produto' : 'produtos'}
+                  </p>
+                </div>
               </div>
+
+              {pendingImport.products.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {pendingImport.products.slice(0, 4).map((product) => (
+                    <span
+                      key={product.id}
+                      className="rounded-full bg-surface-container px-2.5 py-1 text-[11px] font-medium text-on-surface"
+                    >
+                      {product.emoji ? `${product.emoji} ` : ''}
+                      {product.name}
+                    </span>
+                  ))}
+                  {pendingImport.products.length > 4 ? (
+                    <span className="rounded-full bg-surface-container-highest px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant">
+                      +{pendingImport.products.length - 4} itens
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
+
+            {isFirstSetup ? (
+              <p className="text-xs font-medium text-primary">
+                Não precisa cadastrar nada — você já entra pronto para atender.
+              </p>
+            ) : null}
           </div>
         ) : null}
       </Dialog>

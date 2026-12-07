@@ -14,6 +14,7 @@ import { createSampleEvent } from '../src/domain/sample-event';
 import type { CashRegisterSession } from '../src/domain/types';
 import { PWAManager } from '../src/infrastructure/pwa/pwa-manager';
 import { buildClosureShareUrl } from '../src/infrastructure/share/closure-share-service';
+import { buildShareUrl, createSharePayload } from '../src/infrastructure/share/share-service';
 import { IndexedDBRepository } from '../src/infrastructure/storage/indexeddb-repository';
 import { createAppRoutes } from '../src/ui/router/routes';
 import { ControllerProvider } from '../src/ui/store/controller-context';
@@ -56,7 +57,7 @@ describe('React UI critical flows', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/onboarding');
     });
-    const sampleBtn = await screen.findByText('Carregar Evento de Exemplo');
+    const sampleBtn = await screen.findByText('Quero só testar o aplicativo');
     fireEvent.click(sampleBtn);
 
     expect(await screen.findByText('Caixa fechado')).toBeInTheDocument();
@@ -152,20 +153,48 @@ describe('React UI critical flows', () => {
     expect(router.state.location.pathname).toBe('/fechamento/historico');
     expect(screen.getByRole('link', { name: 'Fechamentos (1)' })).toBeInTheDocument();
 
+    // Streamlined card actions: Detalhes + Enviar + Remover fechamento icon (no cluttered WhatsApp/Copiar)
+    expect(screen.getByRole('button', { name: 'Remover fechamento' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Detalhes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copiar' })).not.toBeInTheDocument();
+
+    // Unified Enviar Fechamento hub with "Para Consolidar" and "Resumo em Texto" tabs
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    const sendDialog = await screen.findByRole('dialog');
+    expect(within(sendDialog).getByText('Enviar Fechamento')).toBeInTheDocument();
+    expect(within(sendDialog).getByRole('tab', { name: /Para Consolidar/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await waitFor(() => {
+      expect(sendDialog.querySelector('svg')).not.toBeNull();
+    });
+    fireEvent.click(within(sendDialog).getByRole('tab', { name: /Resumo em Texto/ }));
+    expect(
+      within(sendDialog).getByRole('button', { name: 'Enviar resumo no WhatsApp' }),
+    ).toBeInTheDocument();
+    expect(within(sendDialog).getByRole('button', { name: 'Copiar texto' })).toBeInTheDocument();
+    fireEvent.click(within(sendDialog).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     // 8. Consolidate the local closed session cleanly without duplication
     fireEvent.click(screen.getByRole('link', { name: 'Consolidar (0)' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Incluir Deste Aparelho (+1)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Incluir (+1)' }));
     expect(router.state.location.pathname).toBe('/fechamento/consolidar');
 
     expect(await screen.findByRole('link', { name: 'Consolidar (1)' })).toBeInTheDocument();
     expect(screen.getByText('Caixas Incluídos (1)')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Incluir Deste Aparelho/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Incluir \(/ })).not.toBeInTheDocument();
   });
 
   it('supports 2-tap cart clear confirmation and Admin Esgotado toggling with full-width Geral tab', async () => {
     const { router } = await mountTestApp();
 
-    fireEvent.click(await screen.findByText('Carregar Evento de Exemplo'));
+    fireEvent.click(await screen.findByText('Quero só testar o aplicativo'));
     const pastelCard = await screen.findByRole('button', { name: /Pastel de Carne/ });
     fireEvent.click(pastelCard);
 
@@ -209,7 +238,7 @@ describe('React UI critical flows', () => {
     });
 
     // 2. Initialize sample event and test navigating between routes + back (-1)
-    fireEvent.click(await screen.findByText('Carregar Evento de Exemplo'));
+    fireEvent.click(await screen.findByText('Quero só testar o aplicativo'));
     expect(await screen.findByText('Pastel de Carne')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
 
@@ -276,5 +305,70 @@ describe('React UI critical flows', () => {
       expect(router.state.location.pathname).toBe('/fechamento/consolidar');
     });
     expect(await screen.findByText('Caixas Incluídos (1)')).toBeInTheDocument();
+  });
+
+  it('supports Volunteer onboarding, #import= arrival flow, and isolated /voluntarios menu shortcut', async () => {
+    const { router } = await mountTestApp();
+
+    // 1. Onboarding role selection: Volunteer option opens guided camera/WhatsApp setup
+    fireEvent.click(await screen.findByText('Sou voluntário — vou ajudar na festa'));
+    expect(
+      await screen.findByRole('button', { name: 'Apontar câmera para o QR Code' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+
+    // 2. Incoming #import= on uninitialized device shows welcoming 1-tap arrival modal
+    const sample = createSampleEvent();
+    const shareUrl = buildShareUrl(
+      createSharePayload(sample.config, sample.products, false),
+      'https://cantina.example.com/',
+    );
+    window.location.hash = `#${shareUrl.split('#')[1]}`;
+    fireEvent(window, new Event('hashchange'));
+
+    const welcomeDialog = await screen.findByRole('dialog');
+    expect(within(welcomeDialog).getByText('Bem-vindo à equipe!')).toBeInTheDocument();
+    fireEvent.click(within(welcomeDialog).getByRole('button', { name: 'Começar a Vender' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/');
+    });
+    expect(await screen.findByText('Pastel de Carne')).toBeInTheDocument();
+
+    // 3. Direct shortcut in top menu opens isolated /voluntarios route
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir menu' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Voluntários/ }));
+
+    expect(await screen.findByText('Adicionar Voluntário')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/voluntarios');
+
+    // 4. Step "Voluntário está aqui comigo" renders inline QR + 2-step guide
+    fireEvent.click(screen.getByRole('button', { name: /Voluntário está aqui comigo/ }));
+    const qrHeading = await screen.findByText('Mostre este QR Code ao voluntário');
+    const qrSection = qrHeading.closest('section');
+    expect(qrSection).not.toBeNull();
+    await waitFor(() => {
+      expect(qrSection?.querySelector('svg')).not.toBeNull();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Trocar forma de envio/ }));
+
+    // 5. Step "Enviar pelo WhatsApp" shows invite actions
+    fireEvent.click(await screen.findByRole('button', { name: /Enviar pelo WhatsApp/ }));
+    expect(await screen.findByRole('button', { name: 'Enviar no WhatsApp' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copiar convite' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Trocar forma de envio/ }));
+
+    // 6. Expanding "Mais opções" reveals Ler QR Code and .json backup
+    fireEvent.click(await screen.findByText('Mais opções (backup e receber cardápio)'));
+    expect(screen.getByRole('button', { name: 'Ler QR Code' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Salvar cópia com logo (.json)' }),
+    ).toBeInTheDocument();
+
+    // 7. Legacy /gestao/compartilhar redirects cleanly to /voluntarios
+    await router.navigate('/gestao/compartilhar');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/voluntarios');
+    });
   });
 });

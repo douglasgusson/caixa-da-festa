@@ -72,12 +72,14 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
 │   │   ├── router/
 │   │   │   └── routes.tsx            # Árvore de rotas Data Mode, guards e lazy routes
 │   │   ├── features/
-│   │   │   ├── onboarding/           # OnboardingWizard.tsx (Criar, Importar ou Exemplo)
+│   │   │   ├── onboarding/           # OnboardingWizard.tsx (Criar, Importar por QR/link/.json ou Exemplo)
 │   │   │   ├── pos/                  # PosView.tsx + PaymentDialog.tsx (frente de caixa mobile)
 │   │   │   ├── sales/                # SalesView.tsx (histórico, filtros e estorno com PIN)
 │   │   │   ├── closing/              # ReportView.tsx, ActiveSessionView, ClosedSessionEmptyView, modais
 │   │   │   ├── consolidation/        # ConsolidateTab.tsx, ShareClosureDialog, ScanQrDialog, ImportClosureDialog
-│   │   │   └── admin/                # AdminView.tsx, GeneralTab, ProductsTab, ShareTab
+│   │   │   ├── qr/                   # QrScannerDialog.tsx (scanner reutilizável lazy para câmera e imagem)
+│   │   │   ├── volunteers/           # VolunteersView.tsx + VolunteerQrPanel.tsx (/voluntarios guiado)
+│   │   │   └── admin/                # AdminView.tsx, GeneralTab, ProductsTab
 │   │   └── store/
 │   │       ├── ui-controller.ts      # Orquestrador agnóstico de UI <-> Repositório
 │   │       └── controller-context.tsx # Hook React (useSyncExternalStore) para UIController
@@ -309,17 +311,17 @@ export interface IStorageRepository {
 
 ### 5.3. Interface React + Roteamento Data Mode + Material Design 3 (`src/ui/`)
 - **Roteamento Data Mode & Code Splitting (`src/ui/router/routes.tsx`):**
-  - `createBrowserRouter` com rotas aninhadas (`/`, `/onboarding`, `/vendas`, `/fechamento/{atual,historico,consolidar}`, `/gestao/{geral,produtos,compartilhar}`), guards declarativos (`RequireInitialized` / `RequireUninitialized`), `ErrorBoundary`, `HydrateFallback`, metadados de barra superior via `handle` (`useMatches()`) e rewrite SPA em `vercel.json` + `navigateFallback: '/index.html'` no Workbox.
-  - Telas secundárias (`/vendas`, `/fechamento/*`, `/gestao/*`) usam propriedade `lazy` em nível de rota, e modais pesados com QR Code (`ShareClosureDialog`, `ScanQrDialog`) usam `React.lazy` + `Suspense`, mantendo o bundle inicial do **Caixa (PDV)** leve.
+  - `createBrowserRouter` com rotas aninhadas (`/`, `/onboarding`, `/vendas`, `/fechamento/{atual,historico,consolidar}`, `/voluntarios`, `/gestao/{geral,produtos}`), guards declarativos (`RequireInitialized` / `RequireUninitialized`), `ErrorBoundary`, `HydrateFallback`, metadados de barra superior via `handle` (`useMatches()`) e rewrite SPA em `vercel.json` + `navigateFallback: '/index.html'` no Workbox.
+  - Telas secundárias (`/vendas`, `/fechamento/*`, `/voluntarios`, `/gestao/*`) usam propriedade `lazy` em nível de rota, e módulos pesados com QR Code (`VolunteerQrPanel`, `ShareClosureDialog`, `ScanQrDialog`, `QrScannerDialog`) usam `React.lazy` + `Suspense`, mantendo o bundle inicial do **Caixa (PDV)** leve.
 - **Zero Layout Shift (CLS), Foco no Caixa & Zona do Polegar:**
-  - `AppHeader.tsx` compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro, indicador discreto de status Online/Offline e menu compacto (`more_vert`) para acessar **Caixa**, **Vendas**, **Fechamento** e **Gestão**.
-  - Nas telas secundárias (**Vendas**, **Fechamento** e **Gestão**), o header exibe botão direto de retorno (`arrow_back`) para voltar ao **Caixa** em 1 toque.
-- **`features/onboarding/` (Primeiro Acesso):**
-  - Exibido quando `!config?.initialized` e não há importação pendente.
-  - Oferece 3 caminhos claros:
-    1. **Criar Nova Festa** (wizard em 3 etapas com barra de progresso: Identidade/Tema/Logo → Meios de pagamento e PIN opcional → Itens iniciais).
-    2. **Importar de Outro Aparelho** (colar link `#import=...` ou selecionar arquivo `.json` com pré-visualização antes de confirmar).
-    3. **Carregar Evento de Exemplo** (1 toque para testar o app imediatamente).
+  - `AppHeader.tsx` compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro, indicador discreto de status Online/Offline e menu compacto (`more_vert`) para acessar **Caixa**, **Vendas**, **Fechamento**, **Voluntários** e **Gestão**.
+  - Nas telas secundárias (**Vendas**, **Fechamento**, **Voluntários** e **Gestão**), o header exibe botão direto de retorno (`arrow_back`) para voltar ao **Caixa** em 1 toque.
+- **`features/onboarding/` & `PendingImportDialogs.tsx` (Primeiro Acesso):**
+  - Exibido quando `!config?.initialized` e não há importação pendente, organizado por papel de uso:
+    1. **Sou voluntário — vou ajudar na festa** (fluxo sem jargões: apontar câmera para QR Code, colar convite do WhatsApp ou abrir `.json`, com prévia de produtos e botão **Começar a Vender**).
+    2. **Sou organizador — criar nova festa** (wizard em 3 etapas com barra de progresso: Identidade/Tema/Logo → Meios de pagamento e PIN opcional → Itens iniciais).
+    3. **Quero só testar o aplicativo** (1 toque para abrir a festa de exemplo da Paróquia São José).
+  - Links `#import=` recebidos diretamente no aparelho exibem modal acolhedor (`Bem-vindo à equipe!` no primeiro acesso, ou `Atualizar cardápio deste aparelho?` preservando vendas já registradas).
 - **`features/pos/` (`PosView.tsx` & `PaymentDialog.tsx`):**
   - Grade responsiva (`grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5`) com toque direto no card para adicionar `+1` (`navigator.vibrate?.(25)`), badge numérico de quantidade e botão `-` para corrigir erros.
   - Produtos com `soldOut === true` ficam visualmente opacos, com badge **"Esgotado"** e toque bloqueado.
@@ -331,11 +333,14 @@ export interface IStorageRepository {
   - Sub-abas **Caixa Atual**, **Fechamentos (`N`)** e **Consolidar (`M`)**.
   - **Abertura:** definição do saldo inicial em dinheiro (fundo de troco, com atalhos rápidos), identificação opcional do turno e responsável; necessária para registrar novas vendas no PDV.
   - **Caixa Atual:** status em tempo real com saldo inicial, entradas em dinheiro, esperado em caixa, recebimentos de fiado de turnos anteriores, cards de faturamento/pedidos do turno, quebra por método, ranking de produtos, **Fiado — A Receber** e botão **Fechar Caixa** (conferência física com diferença calculada ao vivo e observações).
-  - **Fechamentos:** histórico imutável de turnos encerrados (com snapshot congelado de conferência em dinheiro, vendas, formas de pagamento e ranking), visualização de detalhes, compartilhamento/cópia para WhatsApp, ação **QR / Consolidar** (QR Code offline + link `#closure=...` + `.json`) e remoção protegida por PIN.
-  - **Consolidar:** soma fechamentos de múltiplos aparelhos sem duplicação (via scanner de QR Code por câmera/imagem, abertura direta de link `#closure=...` no WhatsApp, importação múltipla de `.json` ou inclusão com 1 toque de turnos locais), apresentando conferência geral de dinheiro, quebra por forma de pagamento, ranking unificado de produtos, fiados consolidados e resumo geral para WhatsApp.
+  - **Fechamentos:** histórico imutável de turnos encerrados (com snapshot congelado de conferência em dinheiro, vendas, formas de pagamento e ranking), rodapé enxuto (`Remover`, `Detalhes` e `Enviar`) e modal unificado **Enviar Fechamento** separado em abas **Para Consolidar** (QR Code offline, link WhatsApp `#closure=...`, `.json`) e **Resumo em Texto** (prévia, WhatsApp e cópia).
+  - **Consolidar:** banner dedicado quando há fechamentos locais pendentes de inclusão, além de fluxo guiado para somar fechamentos de múltiplos aparelhos sem duplicação (via scanner de QR Code por câmera/imagem, links `#closure=...` ou importação múltipla de `.json`), apresentando conferência geral de dinheiro, quebra por forma de pagamento, ranking unificado de produtos, fiados consolidados e resumo geral para WhatsApp.
+- **`features/volunteers/` (`VolunteersView.tsx` & `VolunteerQrPanel.tsx`):**
+  - Fluxo isolado acessível direto pelo menu (**Voluntários**, rota `/voluntarios`), sem exigir desbloqueio do PIN de Gestão.
+  - Apresenta escolha guiada em etapas (`Voluntário está aqui comigo` → QR Code offline em 2 passos, ou `Enviar pelo WhatsApp` → convite pronto + cópia) além de painel recolhível `Mais opções (backup e receber cardápio)` com backup `.json` (incluindo logo), **Ler QR Code** e importação manual.
 - **`features/admin/` (`AdminView.tsx`):**
-  - Bloqueio por `adminPin` (quando configurado) e abas **Geral | Produtos | Compartilhar**.
-  - Lista de produtos com switch rápido de **Esgotado** em 1 toque, cadastro/edição/exclusão de itens, edição da identidade/tema/logo (com preview ao vivo antes de salvar e reversão automática ao sair), switches para habilitar/desabilitar meios de pagamento (exigindo ao menos 1 ativo) e botões de **Copiar Link de Importação** e **Exportar `.json`**.
+  - Bloqueio por `adminPin` (quando configurado) e abas **Geral | Produtos**.
+  - Lista de produtos com switch rápido de **Esgotado** em 1 toque, cadastro/edição/exclusão de itens, edição da identidade/tema/logo (com preview ao vivo antes de salvar e reversão automática ao sair) e switches para habilitar/desabilitar meios de pagamento (exigindo ao menos 1 ativo).
 
 ---
 

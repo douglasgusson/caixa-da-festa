@@ -1,14 +1,12 @@
-import { formatCashDifferenceLabel, formatSessionWhatsAppReport } from '../../../domain/cash-session';
+import { formatCashDifferenceLabel } from '../../../domain/cash-session';
 import { formatCentsToBRL } from '../../../domain/currency';
 import type { AppConfig, CashRegisterSession } from '../../../domain/types';
 import {
   Button,
-  copyReportText,
   formatSessionDateTime,
   getDiffBadgeClasses,
-  shareReportText,
+  IconButton,
 } from '../../primitives';
-import { useController } from '../../store/controller-context';
 
 export interface ClosureHistoryListProps {
   closedSessions: readonly CashRegisterSession[];
@@ -20,8 +18,8 @@ export interface ClosureHistoryListProps {
 }
 
 /**
- * Displays immutable closed cash register records with details, WhatsApp,
- * Copy, QR/Consolidate handoff, and PIN-gated delete actions.
+ * Displays immutable closed cash register records with a streamlined footer:
+ * delete icon on the left, Detalhes and Enviar on the right.
  */
 export function ClosureHistoryList({
   closedSessions,
@@ -31,7 +29,6 @@ export function ClosureHistoryList({
   onShareQr,
   onDelete,
 }: ClosureHistoryListProps) {
-  const controller = useController();
 
   if (closedSessions.length === 0) {
     return (
@@ -63,7 +60,6 @@ export function ClosureHistoryList({
         const diffInfo = formatCashDifferenceLabel(closing.cashDifferenceCents);
         const title =
           session.label || `Turno de ${new Date(session.openedAt).toLocaleDateString('pt-BR')}`;
-        const reportText = config ? formatSessionWhatsAppReport(config, session) : '';
 
         return (
           <article
@@ -119,36 +115,24 @@ export function ClosureHistoryList({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-1.5">
-              <Button variant="text" danger onClick={() => onDelete(session.id)}>
-                Remover
-              </Button>
-              <Button
-                variant="text"
-                onClick={() =>
-                  void copyReportText(
-                    reportText,
-                    controller,
-                    'Fechamento copiado para a área de transferência!',
-                  )
-                }
-              >
-                Copiar
-              </Button>
-              <Button
-                variant="outlined"
-                onClick={() =>
-                  void shareReportText(`Fechamento - ${config?.eventName ?? 'Cantina'}`, reportText)
-                }
-              >
-                WhatsApp
-              </Button>
-              <Button variant="outlined" onClick={() => onShareQr(session)}>
-                QR / Consolidar
-              </Button>
-              <Button variant="tonal" onClick={() => onDetail(session)}>
-                Detalhes
-              </Button>
+            <div className="flex items-center justify-between gap-2 border-t border-outline-variant/40 pt-2.5">
+              <IconButton
+                icon="delete_outline"
+                aria-label="Remover fechamento"
+                iconClassName="text-[20px] text-on-surface-variant hover:text-error"
+                onClick={() => onDelete(session.id)}
+              />
+
+              <div className="flex items-center gap-2">
+                <Button variant="outlined" onClick={() => onDetail(session)}>
+                  Detalhes
+                </Button>
+                {config ? (
+                  <Button variant="tonal" icon="share" onClick={() => onShareQr(session)}>
+                    Enviar
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </article>
         );

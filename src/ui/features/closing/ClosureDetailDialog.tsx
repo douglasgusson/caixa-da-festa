@@ -1,4 +1,4 @@
-import { formatCashDifferenceLabel, formatSessionWhatsAppReport } from '../../../domain/cash-session';
+import { formatCashDifferenceLabel } from '../../../domain/cash-session';
 import { formatCentsToBRL } from '../../../domain/currency';
 import {
   PAYMENT_METHOD_LABELS,
@@ -8,15 +8,12 @@ import {
 } from '../../../domain/types';
 import {
   Button,
-  copyReportText,
   Dialog,
   formatSessionDateTime,
   getDiffBadgeClasses,
   PaymentMethodBars,
   ProductRankingList,
-  shareReportText,
 } from '../../primitives';
-import { useController } from '../../store/controller-context';
 
 export interface ClosureDetailDialogProps {
   open: boolean;
@@ -28,7 +25,7 @@ export interface ClosureDetailDialogProps {
 
 /**
  * Declarative read-only modal presenting a closed shift's immutable snapshot
- * with WhatsApp, Copy, and QR/Consolidate handoff actions.
+ * with a clean handoff into the unified Enviar Fechamento hub.
  */
 export function ClosureDetailDialog({
   open,
@@ -37,8 +34,6 @@ export function ClosureDetailDialog({
   onClose,
   onShareQr,
 }: ClosureDetailDialogProps) {
-  const controller = useController();
-
   if (!open || !session?.closing) {
     return null;
   }
@@ -51,7 +46,6 @@ export function ClosureDetailDialog({
   const priorMethods = SETTLED_PAYMENT_METHODS.filter(
     (method) => closing.priorFiadoReceipts[method] > 0,
   );
-  const reportText = config ? formatSessionWhatsAppReport(config, session) : '';
 
   return (
     <Dialog
@@ -69,32 +63,14 @@ export function ClosureDetailDialog({
       }
       actions={
         <>
+          <Button variant="text" onClick={onClose}>
+            Fechar
+          </Button>
           {config ? (
-            <Button variant="outlined" onClick={() => onShareQr(session)}>
-              QR / Consolidar
+            <Button icon="share" onClick={() => onShareQr(session)}>
+              Enviar Fechamento
             </Button>
           ) : null}
-          <Button
-            variant="text"
-            onClick={() =>
-              void copyReportText(
-                reportText,
-                controller,
-                'Fechamento copiado para a área de transferência!',
-              )
-            }
-          >
-            Copiar
-          </Button>
-          <Button
-            variant="tonal"
-            onClick={() =>
-              void shareReportText(`Fechamento - ${config?.eventName ?? 'Cantina'}`, reportText)
-            }
-          >
-            WhatsApp
-          </Button>
-          <Button onClick={onClose}>Fechar</Button>
         </>
       }
     >

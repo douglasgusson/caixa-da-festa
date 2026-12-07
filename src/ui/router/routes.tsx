@@ -12,7 +12,7 @@ import { AppShell } from '../layout/AppShell';
 import { Button, ProgressBar } from '../primitives';
 import { useAppState } from '../store/controller-context';
 
-export type NavKey = 'pos' | 'sales' | 'report' | 'admin';
+export type NavKey = 'pos' | 'sales' | 'report' | 'volunteers' | 'admin';
 
 export interface RouteHandle {
   title?: string;
@@ -173,6 +173,13 @@ export function createAppRoutes(): RouteObject[] {
               ],
             },
             {
+              path: 'voluntarios',
+              handle: { title: 'Voluntários', navKey: 'volunteers' } satisfies RouteHandle,
+              lazy: async () => ({
+                Component: (await import('../features/volunteers/VolunteersView')).VolunteersView,
+              }),
+            },
+            {
               path: 'gestao',
               handle: { title: 'Gestão', navKey: 'admin' } satisfies RouteHandle,
               lazy: async () => ({
@@ -197,9 +204,7 @@ export function createAppRoutes(): RouteObject[] {
                 },
                 {
                   path: 'compartilhar',
-                  lazy: async () => ({
-                    Component: (await import('../features/admin/ShareTab')).ShareTab,
-                  }),
+                  element: <Navigate to="/voluntarios" replace />,
                 },
               ],
             },

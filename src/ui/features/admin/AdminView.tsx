@@ -5,8 +5,8 @@ import { useAppState, useController } from '../../store/controller-context';
 import { GeneralTab } from './GeneralTab';
 
 /**
- * Admin layout gated by optional 4-digit PIN, wrapping three nested routes:
- * `/gestao/geral`, `/gestao/produtos`, and `/gestao/compartilhar`.
+ * Admin layout gated by optional 4-digit PIN, wrapping two nested routes:
+ * `/gestao/geral` and `/gestao/produtos`.
  */
 export function AdminView() {
   const controller = useController();
@@ -71,7 +71,6 @@ export function AdminView() {
   const sectionTabs = [
     { to: '/gestao/geral', label: 'Geral', icon: 'settings' },
     { to: '/gestao/produtos', label: 'Produtos', icon: 'inventory_2' },
-    { to: '/gestao/compartilhar', label: 'Compartilhar', icon: 'share' },
   ];
 
   return (

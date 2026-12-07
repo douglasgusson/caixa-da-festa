@@ -73,6 +73,7 @@ export function AppHeader() {
       badge: activeSession ? 'Aberto' : 'Fechado',
       badgeTone: activeSession ? 'open' : 'closed',
     },
+    { id: 'volunteers', to: '/voluntarios', label: 'Voluntários', icon: 'group_add' },
     { id: 'admin', to: '/gestao/geral', label: 'Gestão', icon: 'tune' },
   ];
 
