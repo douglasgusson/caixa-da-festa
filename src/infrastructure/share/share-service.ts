@@ -113,7 +113,7 @@ export function serializeJson(payload: SharePayload): string {
 }
 
 /**
- * Parses and validates a JSON string representing an exported cantina configuration.
+ * Parses and validates a JSON string representing an exported quermesse configuration.
  */
 export function parseJson(jsonText: string): SharePayload {
   let parsed: unknown;
@@ -145,12 +145,12 @@ export function slugifyEventName(eventName: string): string {
 }
 
 /**
- * Triggers browser download of `cantina-<slug>.json` including the logoDataUrl when set.
+ * Triggers browser download of `quermesse-<slug>.json` including the logoDataUrl when set.
  */
 export function exportJsonFile(config: AppConfig, products: readonly Product[]): string {
   const payload = createSharePayload(config, products, true);
   const content = serializeJson(payload);
-  const filename = `cantina-${slugifyEventName(config.eventName)}.json`;
+  const filename = `quermesse-${slugifyEventName(config.eventName)}.json`;
 
   const blob = new Blob([content], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

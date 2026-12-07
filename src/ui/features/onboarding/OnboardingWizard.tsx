@@ -9,7 +9,7 @@ import {
   type SharePayload,
 } from '../../../domain/types';
 import { applyM3Theme, processLogoImage } from '../../../infrastructure/theme/m3-theme-manager';
-import { Button, Chip, IconButton, ProgressBar, Switch, TextField } from '../../primitives';
+import { BrandLogo, Button, Chip, IconButton, ProgressBar, Switch, TextField } from '../../primitives';
 import { useAppState, useController } from '../../store/controller-context';
 
 const QrScannerDialog = lazy(() => import('../qr/QrScannerDialog'));
@@ -197,13 +197,11 @@ export function OnboardingWizard() {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-5 py-4">
         <div className="rounded-3xl bg-primary-container p-6 text-on-primary-container">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-on-primary">
-            <span className="material-symbols-outlined text-2xl">storefront</span>
-          </div>
-          <h1 className="text-2xl font-bold leading-tight">Bem-vindo ao Caixa da Cantina</h1>
+          <BrandLogo className="mb-3 h-12 w-12 rounded-2xl shadow-sm" />
+          <h1 className="text-2xl font-bold leading-tight">Bem-vindo ao Caixa da Quermesse</h1>
           <p className="mt-1.5 text-sm opacity-90">
-            Frente de caixa rápido, 100% offline e personalizável para festas paroquiais e eventos
-            comunitários.
+            Frente de caixa rápido, gratuito e sem internet para quermesses, paróquias e festas
+            comunitárias.
           </p>
         </div>
 
@@ -254,7 +252,7 @@ export function OnboardingWizard() {
                 Sou organizador — criar nova festa
               </p>
               <p className="text-xs text-on-surface-variant">
-                Cadastre nome, cores, logo e os produtos da cantina
+                Cadastre nome, cores, logo e os produtos da quermesse
               </p>
             </div>
             <span className="material-symbols-outlined text-on-surface-variant">
@@ -456,7 +454,7 @@ export function OnboardingWizard() {
                 } catch {
                   return {
                     tone: 'error',
-                    text: 'QR Code não contém um cardápio válido do Caixa da Cantina.',
+                    text: 'QR Code não contém um cardápio válido do Caixa da Quermesse.',
                   };
                 }
               }}

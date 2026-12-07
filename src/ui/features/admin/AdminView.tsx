@@ -69,8 +69,8 @@ export function AdminView() {
   }
 
   const sectionTabs = [
-    { to: '/gestao/geral', label: 'Geral', icon: 'settings' },
-    { to: '/gestao/produtos', label: 'Produtos', icon: 'inventory_2' },
+    { to: '/app/gestao/geral', label: 'Geral', icon: 'settings' },
+    { to: '/app/gestao/produtos', label: 'Produtos', icon: 'inventory_2' },
   ];
 
   return (

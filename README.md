@@ -1,15 +1,15 @@
-# 🧾 Caixa da Cantina
+# 🧾 Caixa da Quermesse
 
-### O PDV gratuito, 100% offline e personalizável feito para festas paroquiais, quermesses e eventos comunitários
+### O frente de caixa gratuito, sem internet e personalizável feito para quermesses, paróquias e festas comunitárias
 
 > **Sem mensalidade. Sem cadastro. Sem depender de internet ou servidor.**  
 > Transforme qualquer celular ou tablet dos voluntários em um ponto de venda ágil em menos de 1 minuto.
 
 ---
 
-## Por que escolher o Caixa da Cantina para o seu evento?
+## Por que escolher o Caixa da Quermesse para o seu evento?
 
-Em festas comunitárias, o caixa não pode travar quando o Wi-Fi cai e os voluntários precisam de uma tela simples que qualquer pessoa aprenda a usar em segundos. O **Caixa da Cantina** foi desenhado exatamente para essa realidade:
+Em festas comunitárias, o caixa não pode travar quando o Wi-Fi cai e os voluntários precisam de uma tela simples que qualquer pessoa aprenda a usar em segundos. O **Caixa da Quermesse** foi desenhado exatamente para essa realidade:
 
 - ⚡ **Pronto em menos de 1 minuto:** crie sua festa do zero, carregue o evento de exemplo para testar na hora ou importe tudo de outro aparelho com um toque.
 - 📵 **Funciona 100% offline:** depois de aberto a primeira vez, todo o atendimento continua rodando mesmo sem sinal de celular ou internet — todas as vendas ficam salvas com segurança no aparelho.
@@ -81,7 +81,7 @@ Em festas comunitárias, o caixa não pode travar quando o Wi-Fi cai e os volunt
 
 ---
 
-## Pensado para o ritmo real da cantina
+## Pensado para o ritmo real da quermesse
 
 - **Segurança contra toques acidentais:** limpar o carrinho exige **2 toques de confirmação** (`Limpar?`) antes de apagar os itens escolhidos.
 - **Proteção opcional por PIN:** defina um PIN de 4 dígitos para proteger alterações de catálogo, estornos e o botão de zerar vendas.
@@ -93,7 +93,8 @@ Em festas comunitárias, o caixa não pode travar quando o Wi-Fi cai e os volunt
 <details>
 <summary><strong>Para Desenvolvedores</strong> — Stack, comandos e arquitetura técnica</summary>
 
-- **Stack:** Vite + TypeScript Vanilla (`strict: true`), Tailwind CSS v4 (`@tailwindcss/vite`), `@material/web`, `@material/material-color-utilities`, `idb` (IndexedDB + fallback RAM), `lz-string`, `vite-plugin-pwa`, Vitest + `@vitest/coverage-v8`.
+- **Stack:** Vite + TypeScript + React 19 + React Router 8 + Tailwind CSS v4 (`@tailwindcss/vite`), `@material/material-color-utilities`, `idb` (IndexedDB + fallback RAM), `lz-string`, `vite-plugin-pwa`, Vitest + `@vitest/coverage-v8`.
+- **Rotas:** `/` (Landing Page pública) e `/app/*` (aplicativo operacional do caixa).
 - **Arquitetura:** separação em camadas `src/domain/`, `src/infrastructure/` e `src/ui/` (detalhes completos dos contratos e requisitos em [SPEC.md](./SPEC.md)).
 
 ```bash

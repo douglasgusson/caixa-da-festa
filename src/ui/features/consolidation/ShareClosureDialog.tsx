@@ -238,7 +238,7 @@ export default function ShareClosureDialog({
                 icon="share"
                 onClick={() =>
                   void shareReportText(
-                    `Fechamento - ${config.eventName ?? 'Cantina'}`,
+                    `Fechamento - ${config.eventName ?? 'Quermesse'}`,
                     shareData.reportText,
                   )
                 }

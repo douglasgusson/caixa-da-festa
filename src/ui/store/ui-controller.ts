@@ -99,13 +99,14 @@ export function generateId(prefix: string): string {
 }
 
 /**
- * Returns the canonical app root URL so shared `#import=` and `#closure=` links
- * resolve cleanly to the root path even when generated from nested routes.
+ * Returns the canonical `/app` URL so shared `#import=` and `#closure=` links
+ * resolve directly into the operational app even when generated from nested routes.
  */
 export function getAppBaseUrl(): string {
   const base = import.meta.env.BASE_URL || '/';
+  const appPath = `${base.replace(/\/?$/, '/')}app`;
   if (window.location.origin && window.location.origin !== 'null') {
-    return new URL(base, window.location.origin).toString();
+    return new URL(appPath, window.location.origin).toString();
   }
   return window.location.href.split('#')[0];
 }
@@ -669,7 +670,7 @@ export class UIController {
       adminUnlocked: false,
       isMemoryFallback: this.repository.isUsingMemoryFallback(),
     });
-    this.showToast('Cantina configurada com sucesso!', 'success');
+    this.showToast('Quermesse configurada com sucesso!', 'success');
     return [];
   }
 

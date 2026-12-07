@@ -197,7 +197,7 @@ export function ActiveSessionView({
           icon="share"
           onClick={() =>
             void shareReportText(
-              `Parcial de Caixa - ${config?.eventName ?? 'Cantina'}`,
+              `Parcial de Caixa - ${config?.eventName ?? 'Quermesse'}`,
               sessionReportText,
             )
           }

@@ -246,7 +246,7 @@ export function VolunteersView() {
                             const payload = importPreview;
                             setImportPreview(null);
                             await controller.applyImportedPayload(payload);
-                            void navigate('/', { replace: true });
+                            void navigate('/app', { replace: true });
                           }}
                         >
                           Atualizar este aparelho
@@ -288,7 +288,7 @@ export function VolunteersView() {
                 config={config}
                 products={state.products}
                 onSwitchToWhatsApp={() => setStep('whatsapp')}
-                onDone={() => void navigate('/')}
+                onDone={() => void navigate('/app')}
               />
             </Suspense>
           </>
@@ -339,7 +339,7 @@ export function VolunteersView() {
                   >
                     Copiar convite
                   </Button>
-                  <Button variant="tonal" icon="check" onClick={() => void navigate('/')}>
+                  <Button variant="tonal" icon="check" onClick={() => void navigate('/app')}>
                     Concluir e voltar ao Caixa
                   </Button>
                 </div>
@@ -366,7 +366,7 @@ export function VolunteersView() {
               } catch {
                 return {
                   tone: 'error',
-                  text: 'QR Code não contém um cardápio válido do Caixa da Cantina.',
+                  text: 'QR Code não contém um cardápio válido do Caixa da Quermesse.',
                 };
               }
             }}

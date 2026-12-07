@@ -40,7 +40,7 @@ export default function ScanQrDialog({
       };
     } catch {
       return {
-        text: 'QR Code lido não contém um fechamento válido do Caixa da Cantina.',
+        text: 'QR Code lido não contém um fechamento válido do Caixa da Quermesse.',
         tone: 'error',
       };
     }
