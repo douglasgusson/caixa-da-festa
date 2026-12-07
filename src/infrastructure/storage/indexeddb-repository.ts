@@ -374,6 +374,17 @@ export class IndexedDBRepository implements IStorageRepository {
     );
   }
 
+  async clearSessions(): Promise<void> {
+    this.memorySessions.clear();
+
+    await this.executeWithFallback(
+      async (db) => {
+        await db.clear('sessions');
+      },
+      () => undefined,
+    );
+  }
+
   private cloneConsolidatedClosure(entry: ConsolidatedClosureEntry): ConsolidatedClosureEntry {
     return {
       ...entry,

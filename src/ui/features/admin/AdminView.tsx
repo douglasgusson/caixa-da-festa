@@ -5,10 +5,9 @@ import { useAppState, useController } from '../../store/controller-context';
 import { GeneralTab } from './GeneralTab';
 
 /**
- * Admin layout gated by optional 4-digit PIN, wrapping two nested routes:
- * `/gestao/geral` and `/gestao/produtos`.
+ * PIN-gate layout guarding all `/app/gestao/*` child routes (`Geral | Produtos` and `/encerrar-evento`).
  */
-export function AdminView() {
+export function AdminPinGate() {
   const controller = useController();
   const state = useAppState();
   const config = state.config;
@@ -66,6 +65,21 @@ export function AdminView() {
         <Button onClick={tryUnlock}>Desbloquear</Button>
       </div>
     );
+  }
+
+  return <Outlet />;
+}
+
+/**
+ * Admin tabs layout wrapping `/app/gestao/geral` and `/app/gestao/produtos`.
+ */
+export function AdminView() {
+  const controller = useController();
+  const state = useAppState();
+  const config = state.config;
+
+  if (!config) {
+    return null;
   }
 
   const sectionTabs = [

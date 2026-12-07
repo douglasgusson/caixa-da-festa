@@ -191,23 +191,37 @@ export function createAppRoutes(): RouteObject[] {
               path: 'gestao',
               handle: { title: 'Gestão', navKey: 'admin' } satisfies RouteHandle,
               lazy: async () => ({
-                Component: (await import('../features/admin/AdminView')).AdminView,
+                Component: (await import('../features/admin/AdminView')).AdminPinGate,
               }),
               children: [
                 {
-                  index: true,
-                  element: <Navigate to="geral" replace />,
-                },
-                {
-                  path: 'geral',
                   lazy: async () => ({
-                    Component: (await import('../features/admin/AdminView')).AdminGeneralRoute,
+                    Component: (await import('../features/admin/AdminView')).AdminView,
                   }),
+                  children: [
+                    {
+                      index: true,
+                      element: <Navigate to="geral" replace />,
+                    },
+                    {
+                      path: 'geral',
+                      lazy: async () => ({
+                        Component: (await import('../features/admin/AdminView')).AdminGeneralRoute,
+                      }),
+                    },
+                    {
+                      path: 'produtos',
+                      lazy: async () => ({
+                        Component: (await import('../features/admin/ProductsTab')).ProductsTab,
+                      }),
+                    },
+                  ],
                 },
                 {
-                  path: 'produtos',
+                  path: 'encerrar-evento',
+                  handle: { title: 'Finalizar Evento', navKey: 'admin' } satisfies RouteHandle,
                   lazy: async () => ({
-                    Component: (await import('../features/admin/ProductsTab')).ProductsTab,
+                    Component: (await import('../features/admin/EndEventView')).EndEventView,
                   }),
                 },
                 {

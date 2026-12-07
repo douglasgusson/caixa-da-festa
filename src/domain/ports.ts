@@ -25,6 +25,7 @@ export interface IStorageRepository {
   getSessions(): Promise<CashRegisterSession[]>;
   saveSession(session: CashRegisterSession): Promise<void>;
   deleteSession(id: string): Promise<void>;
+  clearSessions(): Promise<void>;
   getConsolidatedClosures(): Promise<ConsolidatedClosureEntry[]>;
   saveConsolidatedClosure(entry: ConsolidatedClosureEntry): Promise<void>;
   deleteConsolidatedClosure(id: string): Promise<void>;
