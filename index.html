@@ -8,8 +8,12 @@
       name="description"
       content="Frente de caixa gratuito e sem internet para quermesses, paróquias e festas comunitárias. Funciona no celular ou tablet dos voluntários sem cadastro."
     />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://caixa.capixaba.dev/" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Caixa da Quermesse" />
     <meta property="og:locale" content="pt_BR" />
+    <meta property="og:url" content="https://caixa.capixaba.dev/" />
     <meta
       property="og:title"
       content="Caixa da Quermesse — O caixa rápido e sem internet para sua festa"
@@ -18,7 +22,13 @@
       property="og:description"
       content="Frente de caixa gratuito e sem internet para quermesses, paróquias e festas comunitárias. Funciona no celular ou tablet dos voluntários sem cadastro."
     />
-    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image" content="https://caixa.capixaba.dev/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Caixa da Quermesse — O caixa rápido, gratuito e sem internet para a sua quermesse"
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
@@ -28,7 +38,11 @@
       name="twitter:description"
       content="Frente de caixa gratuito e sem internet para quermesses, paróquias e festas comunitárias."
     />
-    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image" content="https://caixa.capixaba.dev/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Caixa da Quermesse — O caixa rápido, gratuito e sem internet para a sua quermesse"
+    />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -40,9 +54,78 @@
       rel="stylesheet"
     />
     <title>Caixa da Quermesse — O caixa rápido e sem internet para sua festa</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "Caixa da Quermesse",
+            "url": "https://caixa.capixaba.dev/",
+            "image": "https://caixa.capixaba.dev/og-image.png",
+            "description": "Frente de caixa gratuito e sem internet para quermesses, paróquias e festas comunitárias. Funciona no celular ou tablet dos voluntários sem cadastro.",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, Android, iOS",
+            "inLanguage": "pt-BR",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "BRL"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Precisa de internet durante a quermesse?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Não! Depois de abrir a página uma vez (ou salvar na tela inicial do celular), todas as vendas, trocos, fiados e fechamentos funcionam normalmente sem internet."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "É gratuito mesmo? Tem limite de vendas ou voluntários?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim, 100% gratuito, sem cadastro e sem limite de produtos, vendas ou celulares usando ao mesmo tempo."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Funciona em Android e iPhone?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim. Funciona direto no navegador do celular ou tablet e pode ser adicionado à tela inicial para abrir em tela cheia como um aplicativo."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Onde ficam salvos os dados das vendas?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Tudo fica guardado direto no próprio celular. Nenhuma venda é enviada para fora — e, no fim da festa, você compartilha o fechamento pronto pelo WhatsApp."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-surface text-on-surface antialiased selection:bg-primary/20">
     <div id="app"></div>
+    <noscript>
+      <main style="max-width: 640px; margin: 48px auto; padding: 24px; font-family: sans-serif;">
+        <h1>Caixa da Quermesse</h1>
+        <p>
+          O caixa rápido, gratuito e sem internet para quermesses, paróquias e festas comunitárias.
+          Ative o JavaScript no navegador para configurar sua festa ou abrir o caixa.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
