@@ -139,52 +139,28 @@ a {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-@layer base {
-  md-outlined-text-field {
-    width: 100%;
+@keyframes linear-indeterminate {
+  0% {
+    transform: translateX(-100%);
   }
+  100% {
+    transform: translateX(300%);
+  }
+}
 
-  md-dialog {
-    margin: auto;
-    width: min(94vw, 460px);
-    max-width: min(94vw, 460px);
-    max-height: min(92dvh, 720px);
-    --md-dialog-container-color: var(--md-sys-color-surface-container-high);
-  }
+.animate-linear-indeterminate {
+  animation: linear-indeterminate 1.4s ease-in-out infinite;
+}
 
-  md-dialog > [slot="headline"] {
-    padding: 20px 24px 0;
-  }
+dialog.m3-dialog {
+  margin: auto;
+  border: none;
+  padding: 0;
+  color: var(--md-sys-color-on-surface);
+  background-color: var(--md-sys-color-surface-container-high);
+}
 
-  md-dialog > [slot="content"] {
-    padding: 16px 24px 8px;
-  }
-
-  md-dialog > [slot="actions"] {
-    padding: 12px 24px 20px;
-  }
-
-  md-filled-button,
-  md-filled-tonal-button,
-  md-outlined-button {
-    padding-block: 10px;
-    padding-inline: 24px;
-  }
-
-  md-filled-button[has-icon],
-  md-filled-tonal-button[has-icon],
-  md-outlined-button[has-icon] {
-    padding-inline-start: 16px;
-    padding-inline-end: 24px;
-  }
-
-  md-text-button {
-    padding-block: 10px;
-    padding-inline: 12px;
-  }
-
-  md-text-button[has-icon] {
-    padding-inline-start: 12px;
-    padding-inline-end: 16px;
-  }
+dialog.m3-dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
 }
