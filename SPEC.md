@@ -10,18 +10,18 @@ Aplicação web progressiva (PWA) **local-first** e **offline-first**, construí
 
 ## 2. Stack Tecnológica e Restrições Obrigatórias
 - **Gerenciador de Pacotes:** `pnpm` (usar sempre `pnpm` para scripts e dependências; nunca gerar `package-lock.json` ou `yarn.lock`; manter `pnpm-lock.yaml` atualizado para o CI).
-- **Bundler & Linguagem:** Vite + TypeScript Vanilla (`strict: true`). **Proibido** instalar ou usar frameworks SPA (React, Vue, Svelte, Angular, etc.).
+- **Bundler & Framework:** Vite + **React 19** + TypeScript (`strict: true`).
 - **Estilização:** Tailwind CSS v4 via `@tailwindcss/vite`.
   - Usar `@import "tailwindcss";` e `@theme { ... }` diretamente no `src/style.css`.
   - **Não criar `tailwind.config.js` ou `postcss.config.js`**.
 - **Design System (Material Design 3 — Light & Dark):**
-  - Web Components oficiais `@material/web` (importar explicitamente apenas os módulos utilizados, ex.: `@material/web/button/filled-button.js`, `@material/web/textfield/outlined-text-field.js`, `@material/web/dialog/dialog.js`, `@material/web/switch/switch.js`, `@material/web/progress/linear-progress.js`).
+  - Primitivos React próprios em `src/ui/primitives/` estilizados com os tokens dinâmicos `--md-sys-color-*` e `<dialog>` nativo.
   - Paleta dinâmica gerada em runtime via `@material/material-color-utilities` (`themeFromSourceColor`, `argbFromHex`, `hexFromArgb`), aplicando tokens `--md-sys-color-*` tanto para modo Claro quanto Escuro.
   - Ícones via Material Symbols Outlined (com cache offline no Workbox).
 - **Persistência, Serialização & Testes:**
-  - `idb` para IndexedDB + `lz-string` para compartilhamento comprimido via URL.
+  - `idb` para IndexedDB + `lz-string` para compartilhamento comprimido via URL + `qrcode`/`jsqr` para QR Code offline.
   - `vite-plugin-pwa` com `registerType: 'prompt'` (atualização segura controlada pelo usuário via Snackbar/banner, evitando recarregar a página no meio de uma venda).
-  - `vitest` + `@vitest/coverage-v8` + `fake-indexeddb` + `jsdom` para testes unitários e cobertura.
+  - `vitest` + `@vitest/coverage-v8` + `fake-indexeddb` + `jsdom` + `@testing-library/react` para testes unitários, de fluxo de UI e cobertura.
 
 ---
 
@@ -66,18 +66,19 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
 │   │       ├── share-service.ts      # Serialização URL (#import=...) com lz-string e import/export .json
 │   │       └── closure-share-service.ts # Links #closure=... e .json para consolidação de fechamentos
 │   ├── ui/
-│   │   ├── components/
-│   │   │   ├── onboarding-wizard.ts  # Guia de primeiro acesso (Criar, Importar ou Carregar Exemplo)
-│   │   │   ├── pos-view.ts           # Frente de caixa mobile (grade, filtros inferiores e carrinho)
-│   │   │   ├── payment-dialog.ts     # Modal M3 de pagamento com atalhos de notas e cálculo de troco
-│   │   │   ├── cash-session-dialogs.ts # Modais M3 de abertura, fechamento e detalhes de turno
-│   │   │   ├── consolidation-dialogs.ts # Modais M3 de compartilhamento QR/link, câmera QR e importação .json
-│   │   │   ├── sales-view.ts         # Histórico de vendas com filtro por pagamento e estorno/remoção
-│   │   │   ├── report-view.ts        # Abertura/fechamento de caixa, histórico e consolidação multi-caixa
-│   │   │   └── admin-view.ts         # Gestão de catálogo, toggle de esgotado, tema e exportação (PIN)
+│   │   ├── primitives/               # Primitivos M3 em React (Button, Dialog, TextField, Switch, etc.)
+│   │   ├── layout/                   # Shell global (AppShell, AppHeader, AppBanners, ToastHost, Imports)
+│   │   ├── features/
+│   │   │   ├── onboarding/           # OnboardingWizard.tsx (Criar, Importar ou Exemplo)
+│   │   │   ├── pos/                  # PosView.tsx + PaymentDialog.tsx (frente de caixa mobile)
+│   │   │   ├── sales/                # SalesView.tsx (histórico, filtros e estorno com PIN)
+│   │   │   ├── closing/              # ReportView.tsx, ActiveSessionView, ClosedSessionEmptyView, modais
+│   │   │   ├── consolidation/        # ConsolidateTab.tsx, ShareClosureDialog, ScanQrDialog, ImportClosureDialog
+│   │   │   └── admin/                # AdminView.tsx, GeneralTab, ProductsTab, ShareTab
 │   │   └── store/
-│   │       └── ui-controller.ts      # Orquestrador UI <-> Repositório, estado do carrinho e navegação
-│   ├── main.ts                       # Bootstrap da aplicação, tema inicial e detecção de #import=/launchQueue
+│   │       ├── ui-controller.ts      # Orquestrador agnóstico de UI <-> Repositório
+│   │       └── controller-context.tsx # Hook React (useSyncExternalStore) para UIController
+│   ├── main.tsx                      # Bootstrap React, tema inicial e mount em #app
 │   └── style.css                     # @import "tailwindcss"; + mapeamento @theme dos tokens M3
 └── tests/
     ├── currency.test.ts              # Testes de formatação e parsing BRL em centavos
@@ -90,7 +91,8 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
     ├── share-service.test.ts         # Testes de compressão/descompressão URL e compatibilidade JSON
     ├── closure-share-service.test.ts # Testes de links #closure=..., convite WhatsApp e exportação .json
     ├── indexeddb-repository.test.ts  # Testes de persistência, reset e fallback em memória RAM
-    └── pwa-manager.test.ts           # Testes do ciclo beforeinstallprompt e launchQueue
+    ├── pwa-manager.test.ts           # Testes do ciclo beforeinstallprompt e launchQueue
+    └── ui-flows.test.tsx             # Testes end-to-end dos fluxos de UI com @testing-library/react
 ```
 
 ---
@@ -303,32 +305,34 @@ export interface IStorageRepository {
   - Integra com `window.launchQueue` (File Handling API) para abrir arquivos `.json` de configuração diretamente pelo sistema operacional.
   - Configura `registerSW` com aviso não-intrusivo quando houver atualização do app, evitando reload automático durante atendimento na fila.
 
-### 5.3. Interface Mobile Material Design 3 (`src/ui/`)
+### 5.3. Interface React + Material Design 3 (`src/ui/`)
+- **Code Splitting & Modularização (`React.lazy`):**
+  - Telas secundárias (`SalesView`, `ReportView`, `AdminView`) e modais pesados com QR Code (`ShareClosureDialog`, `ScanQrDialog`) são carregados sob demanda com `React.lazy` + `Suspense`, mantendo o bundle inicial do **Caixa (PDV)** leve.
 - **Zero Layout Shift (CLS), Foco no Caixa & Zona do Polegar:**
-  - Header compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro, indicador discreto de status Online/Offline e menu compacto (`more_vert`) para acessar **Caixa**, **Vendas**, **Fechamento** e **Gestão**, evitando que telas secundárias ocupem espaço permanente durante a venda.
+  - `AppHeader.tsx` compacto no topo com logo, `eventName`, alternador rápido de tema Claro/Escuro, indicador discreto de status Online/Offline e menu compacto (`more_vert`) para acessar **Caixa**, **Vendas**, **Fechamento** e **Gestão**.
   - Nas telas secundárias (**Vendas**, **Fechamento** e **Gestão**), o header exibe botão direto de retorno (`arrow_back`) para voltar ao **Caixa** em 1 toque.
-- **`onboarding-wizard.ts` (Primeiro Acesso):**
+- **`features/onboarding/` (Primeiro Acesso):**
   - Exibido quando `!config?.initialized` e não há importação pendente.
   - Oferece 3 caminhos claros:
-    1. **Criar Nova Festa** (wizard em 3 etapas com `<md-linear-progress>`: Identidade/Tema/Logo → Meios de pagamento e PIN opcional → Itens iniciais).
+    1. **Criar Nova Festa** (wizard em 3 etapas com barra de progresso: Identidade/Tema/Logo → Meios de pagamento e PIN opcional → Itens iniciais).
     2. **Importar de Outro Aparelho** (colar link `#import=...` ou selecionar arquivo `.json` com pré-visualização antes de confirmar).
     3. **Carregar Evento de Exemplo** (1 toque para testar o app imediatamente).
-- **`pos-view.ts` & `payment-dialog.ts` (Frente de Caixa):**
-  - Grade responsiva (`grid-cols-2 sm:grid-cols-3 gap-3`) com toque direto no card para adicionar `+1` (`navigator.vibrate?.(25)`), badge numérico de quantidade e botão `-` para corrigir erros.
+- **`features/pos/` (`PosView.tsx` & `PaymentDialog.tsx`):**
+  - Grade responsiva (`grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5`) com toque direto no card para adicionar `+1` (`navigator.vibrate?.(25)`), badge numérico de quantidade e botão `-` para corrigir erros.
   - Produtos com `soldOut === true` ficam visualmente opacos, com badge **"Esgotado"** e toque bloqueado.
-  - Filtro horizontal de categorias + barra resumida do carrinho (`Itens`, `Total`, botão `Cobrar`) fixos na base da tela.
-  - `<md-dialog>` de pagamento exibindo exclusivamente os meios habilitados na configuração (`Dinheiro`, `Pix`, `Débito`, `Crédito`, `Fiado`), atalhos de notas (`Exato`, `R$ 10`, `R$ 20`, `R$ 50`, `R$ 100`) e cálculo instantâneo de **Troco** quando `Dinheiro` estiver habilitado, além de campo obrigatório para **nome de quem ficou devendo** quando `Fiado` for selecionado.
-- **`sales-view.ts` (Histórico de Vendas):**
-  - Lista cronológica (mais recentes primeiro) com resumo de quantidade/total, filtros por forma de pagamento (`Todas`, `Dinheiro`, `Pix`, `Débito`, `Crédito`, `Fiado`), itens de cada pedido, troco/devedor e ação **Estornar / Remover** com diálogo de confirmação (protegido por PIN quando configurado) para vendas lançadas por engano ou devoluções.
-- **`report-view.ts`, `cash-session-dialogs.ts` & `consolidation-dialogs.ts` (Abertura, Fechamento e Consolidação):**
+  - Filtro horizontal de categorias + barra resumida do carrinho (`Itens`, `Total`, botão `Cobrar`, confirmação em 2 toques ao limpar carrinho) fixos na base da tela.
+  - Modal declarativo de pagamento exibindo exclusivamente os meios habilitados na configuração (`Dinheiro`, `Pix`, `Débito`, `Crédito`, `Fiado`), atalhos inteligentes de notas e cálculo instantâneo de **Troco**, além de campo obrigatório para **nome de quem ficou devendo** quando `Fiado` for selecionado.
+- **`features/sales/` (`SalesView.tsx`):**
+  - Lista cronológica (mais recentes primeiro) com escopo `Turno atual` / `Todas as vendas`, filtros por forma de pagamento, histórico de abatimentos fiado, selo `Turno fechado` e ação **Estornar / Remover** (protegida por PIN quando configurado) para vendas em aberto.
+- **`features/closing/` & `features/consolidation/` (Abertura, Fechamento e Consolidação):**
   - Sub-abas **Caixa Atual**, **Fechamentos (`N`)** e **Consolidar (`M`)**.
   - **Abertura:** definição do saldo inicial em dinheiro (fundo de troco, com atalhos rápidos), identificação opcional do turno e responsável; necessária para registrar novas vendas no PDV.
   - **Caixa Atual:** status em tempo real com saldo inicial, entradas em dinheiro, esperado em caixa, recebimentos de fiado de turnos anteriores, cards de faturamento/pedidos do turno, quebra por método, ranking de produtos, **Fiado — A Receber** e botão **Fechar Caixa** (conferência física com diferença calculada ao vivo e observações).
   - **Fechamentos:** histórico imutável de turnos encerrados (com snapshot congelado de conferência em dinheiro, vendas, formas de pagamento e ranking), visualização de detalhes, compartilhamento/cópia para WhatsApp, ação **QR / Consolidar** (QR Code offline + link `#closure=...` + `.json`) e remoção protegida por PIN.
   - **Consolidar:** soma fechamentos de múltiplos aparelhos sem duplicação (via scanner de QR Code por câmera/imagem, abertura direta de link `#closure=...` no WhatsApp, importação múltipla de `.json` ou inclusão com 1 toque de turnos locais), apresentando conferência geral de dinheiro, quebra por forma de pagamento, ranking unificado de produtos, fiados consolidados e resumo geral para WhatsApp.
-- **`admin-view.ts` (Gestão):**
-  - Bloqueio por `adminPin` (quando configurado).
-  - Lista de produtos com switch rápido de **Esgotado** em 1 toque, cadastro/edição/exclusão de itens, edição da identidade/tema/logo (com preview ao vivo antes de salvar), switches para habilitar/desabilitar meios de pagamento (exigindo ao menos 1 ativo) e botões de **Copiar Link de Importação** e **Exportar `.json`** (propagando também os meios de pagamento habilitados).
+- **`features/admin/` (`AdminView.tsx`):**
+  - Bloqueio por `adminPin` (quando configurado) e abas **Geral | Produtos | Compartilhar**.
+  - Lista de produtos com switch rápido de **Esgotado** em 1 toque, cadastro/edição/exclusão de itens, edição da identidade/tema/logo (com preview ao vivo antes de salvar e reversão automática ao sair), switches para habilitar/desabilitar meios de pagamento (exigindo ao menos 1 ativo) e botões de **Copiar Link de Importação** e **Exportar `.json`**.
 
 ---
 
