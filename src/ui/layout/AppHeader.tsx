@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useMatches, useNavigate } from 'react-router';
 import { getActiveSession } from '../../domain/cash-session';
-import type { AppTab } from '../../domain/types';
 import { IconButton } from '../primitives';
+import type { NavKey, RouteHandle } from '../router/routes';
 import { useAppState, useController } from '../store/controller-context';
 
 /**
@@ -11,6 +12,8 @@ import { useAppState, useController } from '../store/controller-context';
 export function AppHeader() {
   const controller = useController();
   const state = useAppState();
+  const matches = useMatches();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -28,7 +31,12 @@ export function AppHeader() {
 
   const config = state.config;
   const isInitialized = Boolean(config?.initialized);
-  const isSecondaryView = isInitialized && state.activeTab !== 'pos';
+  const activeHandle = [...matches]
+    .reverse()
+    .map((match) => match.handle as RouteHandle | undefined)
+    .find((handle) => Boolean(handle?.navKey || handle?.title));
+  const activeNavKey = activeHandle?.navKey;
+  const isSecondaryView = isInitialized && Boolean(activeNavKey) && activeNavKey !== 'pos';
   const isDark =
     config?.colorMode === 'dark' ||
     (typeof document !== 'undefined' && document.documentElement.dataset.colorMode === 'dark');
@@ -38,23 +46,20 @@ export function AppHeader() {
     ? state.sales.filter((sale) => sale.sessionId === activeSession.id).length
     : state.sales.length;
 
-  const secondaryTitle =
-    state.activeTab === 'sales'
-      ? 'Vendas'
-      : state.activeTab === 'report'
-        ? 'Fechamento'
-        : 'Gestão';
+  const secondaryTitle = activeHandle?.title ?? '';
 
   const navItems: Array<{
-    id: AppTab;
+    id: NavKey;
+    to: string;
     label: string;
     icon: string;
     badge?: string | number;
     badgeTone?: 'open' | 'closed' | 'neutral';
   }> = [
-    { id: 'pos', label: 'Caixa', icon: 'point_of_sale' },
+    { id: 'pos', to: '/', label: 'Caixa', icon: 'point_of_sale' },
     {
       id: 'sales',
+      to: '/vendas',
       label: 'Vendas',
       icon: 'history',
       badge: sessionSalesCount > 0 ? sessionSalesCount : undefined,
@@ -62,12 +67,13 @@ export function AppHeader() {
     },
     {
       id: 'report',
+      to: '/fechamento/atual',
       label: 'Fechamento',
       icon: 'assessment',
       badge: activeSession ? 'Aberto' : 'Fechado',
       badgeTone: activeSession ? 'open' : 'closed',
     },
-    { id: 'admin', label: 'Gestão', icon: 'tune' },
+    { id: 'admin', to: '/gestao/geral', label: 'Gestão', icon: 'tune' },
   ];
 
   return (
@@ -78,7 +84,7 @@ export function AppHeader() {
             <IconButton
               icon="arrow_back"
               aria-label="Voltar ao caixa"
-              onClick={() => controller.setActiveTab('pos')}
+              onClick={() => void navigate('/')}
             />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold leading-tight text-on-surface">
@@ -159,7 +165,7 @@ export function AppHeader() {
                     className="absolute right-0 top-12 z-50 w-60 rounded-2xl border border-outline-variant/70 bg-surface-container-high p-1.5 shadow-xl"
                   >
                     {navItems.map((item) => {
-                      const active = state.activeTab === item.id;
+                      const active = activeNavKey === item.id;
                       const badgeClass =
                         item.badgeTone === 'open'
                           ? 'bg-primary-container text-on-primary-container'
@@ -174,7 +180,7 @@ export function AppHeader() {
                           role="menuitem"
                           onClick={() => {
                             setMenuOpen(false);
-                            controller.setActiveTab(item.id);
+                            void navigate(item.to);
                           }}
                           className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                             active

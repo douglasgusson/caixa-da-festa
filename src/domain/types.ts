@@ -1,7 +1,6 @@
 export type PaymentMethod = 'cash' | 'pix' | 'debit' | 'credit' | 'fiado';
 export type SettledPaymentMethod = Exclude<PaymentMethod, 'fiado'>;
 export type ColorSchemeMode = 'light' | 'dark';
-export type AppTab = 'pos' | 'sales' | 'report' | 'admin';
 
 export interface AppConfig {
   id: 'default';

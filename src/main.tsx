@@ -1,10 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { RouterProvider } from 'react-router';
 import { PWAManager } from './infrastructure/pwa/pwa-manager';
 import { registerAppSW } from './infrastructure/pwa/register-pwa';
 import { IndexedDBRepository } from './infrastructure/storage/indexeddb-repository';
 import './style.css';
-import { AppShell } from './ui/layout/AppShell';
+import { createAppRouter } from './ui/router/routes';
 import { ControllerProvider } from './ui/store/controller-context';
 import { UIController } from './ui/store/ui-controller';
 
@@ -29,10 +30,12 @@ function bootstrap(): void {
     },
   });
 
+  const router = createAppRouter();
+
   createRoot(rootEl).render(
     <StrictMode>
       <ControllerProvider controller={controller}>
-        <AppShell />
+        <RouterProvider router={router} />
       </ControllerProvider>
     </StrictMode>,
   );

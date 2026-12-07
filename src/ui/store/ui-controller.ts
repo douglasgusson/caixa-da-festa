@@ -26,7 +26,6 @@ import {
   PAYMENT_METHOD_LABELS,
   resolveEnabledPaymentMethods,
   type AppConfig,
-  type AppTab,
   type CartItem,
   type CashRegisterSession,
   type ClosureSharePayload,
@@ -68,7 +67,6 @@ export interface UIState {
   sessions: CashRegisterSession[];
   consolidatedClosures: ConsolidatedClosureEntry[];
   cart: CartItem[];
-  activeTab: AppTab;
   selectedCategory: string;
   isOnline: boolean;
   isMemoryFallback: boolean;
@@ -101,6 +99,18 @@ export function generateId(prefix: string): string {
 }
 
 /**
+ * Returns the canonical app root URL so shared `#import=` and `#closure=` links
+ * resolve cleanly to the root path even when generated from nested routes.
+ */
+export function getAppBaseUrl(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  if (window.location.origin && window.location.origin !== 'null') {
+    return new URL(base, window.location.origin).toString();
+  }
+  return window.location.href.split('#')[0];
+}
+
+/**
  * Coordinates UI state, persistence repository, M3 theme updates, cart, and PWA lifecycle.
  */
 export class UIController {
@@ -110,6 +120,9 @@ export class UIController {
   private applySwUpdateFn: (() => Promise<void>) | null = null;
   private toastTimer: number | undefined;
   private toastSeq = 0;
+  private readonly handleOnline = (): void => this.setState({ isOnline: true });
+  private readonly handleOffline = (): void => this.setState({ isOnline: false });
+  private readonly handleHashChange = (): void => this.checkUrlImportHash();
 
   private state: UIState = {
     ready: false,
@@ -119,7 +132,6 @@ export class UIController {
     sessions: [],
     consolidatedClosures: [],
     cart: [],
-    activeTab: 'pos',
     selectedCategory: ALL_CATEGORY,
     isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
     isMemoryFallback: false,
@@ -206,9 +218,9 @@ export class UIController {
     const themeColor = config?.themeColor ?? '#1e40af';
     applyM3Theme(themeColor, colorMode);
 
-    window.addEventListener('online', () => this.setState({ isOnline: true }));
-    window.addEventListener('offline', () => this.setState({ isOnline: false }));
-    window.addEventListener('hashchange', () => this.checkUrlImportHash());
+    window.addEventListener('online', this.handleOnline);
+    window.addEventListener('offline', this.handleOffline);
+    window.addEventListener('hashchange', this.handleHashChange);
 
     this.pwaManager.onInstallAvailabilityChange((canInstall) => {
       this.setState({ canInstallPwa: canInstall });
@@ -243,6 +255,19 @@ export class UIController {
     this.checkUrlImportHash();
   }
 
+  /**
+   * Detaches global window listeners and pending timers registered during `init()`.
+   */
+  destroy(): void {
+    if (this.toastTimer !== undefined) {
+      window.clearTimeout(this.toastTimer);
+      this.toastTimer = undefined;
+    }
+    window.removeEventListener('online', this.handleOnline);
+    window.removeEventListener('offline', this.handleOffline);
+    window.removeEventListener('hashchange', this.handleHashChange);
+  }
+
   private checkUrlImportHash(): void {
     const hash = window.location.hash;
     if (!hash) {
@@ -253,7 +278,7 @@ export class UIController {
       try {
         const closurePayload = parseClosureShareInput(hash);
         this.setState({ pendingClosureImport: closurePayload });
-        history.replaceState(null, '', window.location.pathname + window.location.search);
+        history.replaceState(history.state, '', window.location.pathname + window.location.search);
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Link de fechamento inválido.';
         this.showToast(message, 'error');
@@ -267,7 +292,7 @@ export class UIController {
     try {
       const payload = parseShareInput(hash);
       this.setState({ pendingImport: payload });
-      history.replaceState(null, '', window.location.pathname + window.location.search);
+      history.replaceState(history.state, '', window.location.pathname + window.location.search);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Link de importação inválido.';
       this.showToast(message, 'error');
@@ -299,10 +324,6 @@ export class UIController {
         isMemoryFallback: this.repository.isUsingMemoryFallback(),
       });
     }
-  }
-
-  setActiveTab(tab: AppTab): void {
-    this.setState({ activeTab: tab });
   }
 
   setSelectedCategory(category: string): void {
@@ -595,7 +616,6 @@ export class UIController {
       config: nextConfig,
       products,
       cart: clearCart(),
-      activeTab: 'pos',
       selectedCategory: ALL_CATEGORY,
       adminUnlocked: false,
       isMemoryFallback: this.repository.isUsingMemoryFallback(),
@@ -645,7 +665,6 @@ export class UIController {
       config: nextConfig,
       products,
       cart: clearCart(),
-      activeTab: 'pos',
       selectedCategory: ALL_CATEGORY,
       adminUnlocked: false,
       isMemoryFallback: this.repository.isUsingMemoryFallback(),
@@ -675,7 +694,6 @@ export class UIController {
       config: nextConfig,
       products: sortedProducts,
       cart: clearCart(),
-      activeTab: 'pos',
       selectedCategory: ALL_CATEGORY,
       pendingImport: null,
       adminUnlocked: false,
@@ -872,7 +890,6 @@ export class UIController {
       sessions: [],
       consolidatedClosures: [],
       cart: [],
-      activeTab: 'pos',
       selectedCategory: ALL_CATEGORY,
       pendingImport: null,
       pendingClosureImport: null,
@@ -917,7 +934,7 @@ export class UIController {
     if (!payload) {
       return false;
     }
-    this.setState({ pendingClosureImport: null, activeTab: 'report' });
+    this.setState({ pendingClosureImport: null });
     const result = await this.importClosurePayload(payload, 'imported');
     return result.ok;
   }
@@ -1003,7 +1020,7 @@ export class UIController {
       return false;
     }
     const payload = createSharePayload(this.state.config, this.state.products, false);
-    const baseUrl = window.location.origin + window.location.pathname;
+    const baseUrl = getAppBaseUrl();
     const url = buildShareUrl(payload, baseUrl);
     try {
       await navigator.clipboard.writeText(url);

@@ -1,18 +1,16 @@
+import { useNavigate } from 'react-router';
 import { formatCashDifferenceLabel } from '../../domain/cash-session';
 import { formatCentsToBRL } from '../../domain/currency';
 import { Button, Dialog } from '../primitives';
 import { useAppState, useController } from '../store/controller-context';
 
-export interface PendingImportDialogsProps {
-  onClosureConfirmed: () => void;
-}
-
 /**
  * Declarative confirmation modals triggered automatically by `#import=`, `#closure=`,
  * or OS-level `.json` file launchQueue events.
  */
-export function PendingImportDialogs({ onClosureConfirmed }: PendingImportDialogsProps) {
+export function PendingImportDialogs() {
   const controller = useController();
+  const navigate = useNavigate();
   const { pendingImport, pendingClosureImport, consolidatedClosures } = useAppState();
 
   const closureSession = pendingClosureImport?.session;
@@ -38,7 +36,14 @@ export function PendingImportDialogs({ onClosureConfirmed }: PendingImportDialog
             <Button variant="text" onClick={() => controller.cancelPendingImport()}>
               Cancelar
             </Button>
-            <Button onClick={() => void controller.confirmPendingImport()}>Importar</Button>
+            <Button
+              onClick={async () => {
+                await controller.confirmPendingImport();
+                void navigate('/', { replace: true });
+              }}
+            >
+              Importar
+            </Button>
           </>
         }
       >
@@ -76,8 +81,8 @@ export function PendingImportDialogs({ onClosureConfirmed }: PendingImportDialog
             </Button>
             <Button
               onClick={async () => {
-                onClosureConfirmed();
                 await controller.confirmPendingClosureImport();
+                void navigate('/fechamento/consolidar');
               }}
             >
               {alreadyIncluded ? 'Ver Consolidação' : 'Somar na Consolidação'}
