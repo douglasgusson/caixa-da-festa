@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useState, type ChangeEvent } from 'react';
 import { formatCentsToBRL, parseBRLInputToCents } from '../../../domain/currency';
 import {
   PAYMENT_METHOD_LABELS,
@@ -11,6 +11,8 @@ import {
 import { applyM3Theme, processLogoImage } from '../../../infrastructure/theme/m3-theme-manager';
 import { Button, Chip, IconButton, ProgressBar, Switch, TextField } from '../../primitives';
 import { useAppState, useController } from '../../store/controller-context';
+
+const QrScannerDialog = lazy(() => import('../qr/QrScannerDialog'));
 
 type OnboardingMode = 'menu' | 'create' | 'import';
 
@@ -63,6 +65,7 @@ export function OnboardingWizard() {
   const [importText, setImportText] = useState('');
   const [importPreview, setImportPreview] = useState<SharePayload | null>(null);
   const [importError, setImportError] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const getCategories = (): string[] =>
     Array.from(
@@ -205,22 +208,28 @@ export function OnboardingWizard() {
         </div>
 
         <div className="flex flex-col gap-3">
+          <p className="px-1 text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
+            Como você vai usar o aplicativo hoje?
+          </p>
+
           <button
             type="button"
             onClick={() => {
-              setMode('create');
-              setStep(1);
-              setFormError('');
+              setMode('import');
+              setImportPreview(null);
+              setImportError('');
             }}
-            className="flex items-center gap-4 rounded-3xl border border-outline-variant bg-surface-container-low p-4 text-left transition-colors active:bg-surface-container"
+            className="flex items-center gap-4 rounded-3xl border border-primary/40 bg-primary-container/25 p-4 text-left transition-colors active:bg-primary-container/40"
           >
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-on-primary">
-              <span className="material-symbols-outlined">add_business</span>
+              <span className="material-symbols-outlined">qr_code_scanner</span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-base font-bold text-on-surface">Criar Nova Festa</p>
+              <p className="text-base font-bold text-on-surface">
+                Sou voluntário — vou ajudar na festa
+              </p>
               <p className="text-xs text-on-surface-variant">
-                Personalize nome, cores, logo e itens iniciais
+                Receba o cardápio pronto do organizador pela câmera ou WhatsApp
               </p>
             </div>
             <span className="material-symbols-outlined text-on-surface-variant">
@@ -231,19 +240,21 @@ export function OnboardingWizard() {
           <button
             type="button"
             onClick={() => {
-              setMode('import');
-              setImportPreview(null);
-              setImportError('');
+              setMode('create');
+              setStep(1);
+              setFormError('');
             }}
             className="flex items-center gap-4 rounded-3xl border border-outline-variant bg-surface-container-low p-4 text-left transition-colors active:bg-surface-container"
           >
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary-container text-on-secondary-container">
-              <span className="material-symbols-outlined">qr_code_scanner</span>
+              <span className="material-symbols-outlined">add_business</span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-base font-bold text-on-surface">Importar de Outro Aparelho</p>
+              <p className="text-base font-bold text-on-surface">
+                Sou organizador — criar nova festa
+              </p>
               <p className="text-xs text-on-surface-variant">
-                Cole um link #import= ou abra um arquivo .json
+                Cadastre nome, cores, logo e os produtos da cantina
               </p>
             </div>
             <span className="material-symbols-outlined text-on-surface-variant">
@@ -260,9 +271,9 @@ export function OnboardingWizard() {
               <span className="material-symbols-outlined">auto_awesome</span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-base font-bold text-on-surface">Carregar Evento de Exemplo</p>
+              <p className="text-base font-bold text-on-surface">Quero só testar o aplicativo</p>
               <p className="text-xs text-on-surface-variant">
-                Teste imediatamente com a Festa da Paróquia São José
+                Abrir com uma festa de exemplo (Paróquia São José)
               </p>
             </div>
             <span className="material-symbols-outlined text-on-surface-variant">
@@ -298,72 +309,91 @@ export function OnboardingWizard() {
           >
             Voltar
           </Button>
-          <span className="text-xs font-semibold text-on-surface-variant">Importar Catálogo</span>
+          <span className="text-xs font-semibold text-on-surface-variant">
+            Entrar como Voluntário
+          </span>
         </div>
 
-        <div className="flex flex-col gap-3 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
-          <h2 className="text-lg font-bold text-on-surface">Importar de Outro Aparelho</h2>
-          <p className="text-xs text-on-surface-variant">
-            Cole o link compartilhado (#import=...) ou selecione o arquivo .json exportado pela
-            organização.
-          </p>
+        <div className="flex flex-col gap-4">
+          <div>
+            <h2 className="text-lg font-bold text-on-surface">Entrar na Festa como Voluntário</h2>
+            <p className="mt-0.5 text-xs text-on-surface-variant">
+              Você não precisa cadastrar nada. Escolha como recebeu o convite do organizador:
+            </p>
+          </div>
 
-          <TextField
-            label="Link #import= ou conteúdo JSON"
-            multiline
-            rows={3}
-            value={importText}
-            onChange={setImportText}
-          />
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="tonal"
-              onClick={() => {
-                try {
-                  setImportPreview(controller.parseImportText(importText));
-                  setImportError('');
-                } catch (err) {
-                  setImportPreview(null);
-                  setImportError(err instanceof Error ? err.message : 'Link inválido.');
-                }
-              }}
-            >
-              Ler Link
+          <section className="flex flex-col gap-2.5 rounded-3xl border border-primary/40 bg-primary-container/25 p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-primary">
+              Está perto do organizador?
+            </p>
+            <Button className="w-full" icon="qr_code_scanner" onClick={() => setScannerOpen(true)}>
+              Apontar câmera para o QR Code
             </Button>
+          </section>
 
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-outline px-4 py-2 text-sm font-medium text-primary hover:bg-surface-container">
-              <span className="material-symbols-outlined text-[18px]">upload_file</span>
-              <span>Abrir .json</span>
-              <input
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={async (ev) => {
-                  const file = ev.target.files?.[0];
-                  ev.target.value = '';
-                  if (!file) {
-                    return;
-                  }
+          <section className="flex flex-col gap-3 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
+            <p className="text-xs text-on-surface-variant">
+              <strong>Recebeu no WhatsApp?</strong> Basta tocar no link azul da mensagem lá — o
+              caixa abre sozinho! Se preferir, cole a mensagem abaixo:
+            </p>
+
+            <TextField
+              label="Colar mensagem ou link do organizador"
+              multiline
+              rows={2}
+              value={importText}
+              onChange={setImportText}
+            />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="tonal"
+                onClick={() => {
                   try {
-                    const text = await file.text();
-                    setImportPreview(controller.parseImportText(text));
+                    setImportPreview(controller.parseImportText(importText));
                     setImportError('');
                   } catch (err) {
                     setImportPreview(null);
-                    setImportError(
-                      err instanceof Error ? err.message : 'Arquivo .json inválido.',
-                    );
+                    setImportError(err instanceof Error ? err.message : 'Convite inválido.');
                   }
                 }}
-              />
-            </label>
-          </div>
+              >
+                Carregar convite
+              </Button>
+
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-outline px-4 py-2 text-sm font-medium text-primary hover:bg-surface-container">
+                <span className="material-symbols-outlined text-[18px]">upload_file</span>
+                <span>Tenho um arquivo .json</span>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  className="hidden"
+                  onChange={async (ev) => {
+                    const file = ev.target.files?.[0];
+                    ev.target.value = '';
+                    if (!file) {
+                      return;
+                    }
+                    try {
+                      const text = await file.text();
+                      setImportPreview(controller.parseImportText(text));
+                      setImportError('');
+                    } catch (err) {
+                      setImportPreview(null);
+                      setImportError(
+                        err instanceof Error ? err.message : 'Arquivo .json inválido.',
+                      );
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          </section>
 
           {importError ? <p className="text-xs font-semibold text-error">{importError}</p> : null}
 
           {importPreview ? (
-            <div className="rounded-2xl border border-primary/40 bg-primary-container/30 p-4">
+            <div className="space-y-3 rounded-3xl border border-primary/40 bg-primary-container/30 p-4">
               <div className="flex items-center gap-3">
                 <span
                   className="h-8 w-8 shrink-0 rounded-full"
@@ -375,20 +405,64 @@ export function OnboardingWizard() {
                   </p>
                   <p className="truncate text-xs text-on-surface-variant">
                     {importPreview.config.organizationName} • {importPreview.products.length}{' '}
-                    produtos
+                    {importPreview.products.length === 1 ? 'produto' : 'produtos'}
                   </p>
                 </div>
               </div>
-              <div className="mt-3 flex justify-end gap-2">
-                <Button
-                  onClick={() => void controller.applyImportedPayload(importPreview)}
-                >
-                  Confirmar e Abrir Caixa
-                </Button>
-              </div>
+
+              {importPreview.products.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {importPreview.products.slice(0, 4).map((product) => (
+                    <span
+                      key={product.id}
+                      className="rounded-full bg-surface-container-low px-2.5 py-1 text-[11px] font-medium text-on-surface"
+                    >
+                      {product.emoji ? `${product.emoji} ` : ''}
+                      {product.name}
+                    </span>
+                  ))}
+                  {importPreview.products.length > 4 ? (
+                    <span className="rounded-full bg-surface-container-highest px-2.5 py-1 text-[11px] font-semibold text-on-surface-variant">
+                      +{importPreview.products.length - 4} itens
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <Button
+                className="w-full"
+                onClick={() => void controller.applyImportedPayload(importPreview)}
+              >
+                Tudo certo! Começar a Vender
+              </Button>
             </div>
           ) : null}
         </div>
+
+        <Suspense fallback={null}>
+          {scannerOpen ? (
+            <QrScannerDialog
+              open
+              title="Ler QR da Configuração"
+              defaultHint="Aponte a câmera para o código na tela do organizador."
+              closeLabel="Cancelar"
+              onClose={() => setScannerOpen(false)}
+              onDecode={(raw) => {
+                try {
+                  const payload = controller.parseImportText(raw);
+                  setImportPreview(payload);
+                  setImportError('');
+                  return { tone: 'success', text: 'Configuração lida!', closeAfter: true };
+                } catch {
+                  return {
+                    tone: 'error',
+                    text: 'QR Code não contém um cardápio válido do Caixa da Cantina.',
+                  };
+                }
+              }}
+            />
+          ) : null}
+        </Suspense>
       </div>
     );
   }

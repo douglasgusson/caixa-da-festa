@@ -44,6 +44,23 @@ export function buildShareUrl(payload: SharePayload, baseUrl: string): string {
 }
 
 /**
+ * Formats a friendly Portuguese WhatsApp invite message containing the `#import=` link.
+ */
+export function buildShareWhatsAppInvite(
+  config: Pick<AppConfig, 'eventName' | 'organizationName'>,
+  productCount: number,
+  shareUrl: string,
+): string {
+  return [
+    `Olá! Você foi convidado para ajudar no caixa de *${config.eventName}* (${config.organizationName}).`,
+    `Cardápio pronto com ${productCount} ${productCount === 1 ? 'produto' : 'produtos'}.`,
+    '',
+    'É só tocar no link abaixo e depois em "Começar a Vender":',
+    shareUrl,
+  ].join('\n');
+}
+
+/**
  * Extracts compressed payload from a full URL, hash fragment, or raw compressed token,
  * then decompresses and validates it against SharePayload rules.
  */
@@ -54,17 +71,18 @@ export function parseShareInput(input: string): SharePayload {
   }
 
   let token = trimmed;
-  const hashIndex = trimmed.indexOf('#');
-  if (hashIndex !== -1) {
-    token = trimmed.slice(hashIndex + 1);
-  }
-  if (token.startsWith(IMPORT_HASH_KEY)) {
-    token = token.slice(IMPORT_HASH_KEY.length);
+  const keyIndex = trimmed.indexOf(IMPORT_HASH_KEY);
+  if (keyIndex !== -1) {
+    const afterKey = trimmed.slice(keyIndex + IMPORT_HASH_KEY.length);
+    const match = /^([^\s#]+)/.exec(afterKey);
+    token = match ? match[1] : '';
   } else {
-    const keyIndex = token.indexOf(IMPORT_HASH_KEY);
-    if (keyIndex !== -1) {
-      token = token.slice(keyIndex + IMPORT_HASH_KEY.length);
+    const hashIndex = trimmed.indexOf('#');
+    if (hashIndex !== -1) {
+      token = trimmed.slice(hashIndex + 1);
     }
+    const match = /^([^\s#]+)/.exec(token);
+    token = match ? match[1] : '';
   }
 
   const decompressed = LZString.decompressFromEncodedURIComponent(token);

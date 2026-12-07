@@ -49,46 +49,63 @@ export function ConsolidateTab({
   const includedIds = new Set(consolidatedEntries.map((entry) => entry.id));
   const missingLocalCount = localClosedSessions.filter((s) => !includedIds.has(s.id)).length;
 
+  const localPromptBanner =
+    missingLocalCount > 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary-container/35 px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="material-symbols-outlined shrink-0 text-[20px] text-primary">
+            smartphone
+          </span>
+          <p className="text-xs font-semibold text-on-surface">
+            Este aparelho tem {missingLocalCount}{' '}
+            {missingLocalCount === 1 ? 'fechamento pronto' : 'fechamentos prontos'}
+          </p>
+        </div>
+        <Button
+          variant="tonal"
+          onClick={() => void controller.includeAllLocalClosedSessions()}
+        >
+          Incluir (+{missingLocalCount})
+        </Button>
+      </div>
+    ) : null;
+
+  if (consolidatedEntries.length === 0) {
+    return (
+      <>
+        {localPromptBanner}
+
+        <section className="flex flex-col items-center rounded-3xl border border-outline-variant/60 bg-surface-container-low px-5 py-10 text-center">
+          <span className="material-symbols-outlined mb-2 text-4xl text-primary">hub</span>
+          <h2 className="text-base font-bold text-on-surface">Consolidar Vários Caixas</h2>
+          <p className="mt-1 max-w-md text-xs text-on-surface-variant">
+            Leia o <strong>QR Code</strong> dos outros aparelhos ou importe links do WhatsApp e
+            arquivos <code>.json</code> para somar tudo em um só relatório.
+          </p>
+          <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
+            <Button className="w-full" icon="qr_code_scanner" onClick={onScanQr}>
+              Ler QR Code
+            </Button>
+            <Button variant="outlined" className="w-full" icon="input" onClick={onImportManual}>
+              Usar link ou arquivo .json
+            </Button>
+          </div>
+        </section>
+      </>
+    );
+  }
+
   const actionsBar = (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
       <Button icon="qr_code_scanner" onClick={onScanQr}>
         Ler QR Code
       </Button>
 
       <Button variant="tonal" icon="input" onClick={onImportManual}>
-        Importar Link / .json
+        Link / .json
       </Button>
-
-      {missingLocalCount > 0 ? (
-        <Button
-          variant="outlined"
-          onClick={() => void controller.includeAllLocalClosedSessions()}
-        >
-          Incluir Deste Aparelho (+{missingLocalCount})
-        </Button>
-      ) : null}
     </div>
   );
-
-  if (consolidatedEntries.length === 0) {
-    return (
-      <>
-        {actionsBar}
-
-        <section className="flex flex-col items-center rounded-3xl border border-outline-variant/60 bg-surface-container-low px-5 py-10 text-center">
-          <span className="material-symbols-outlined mb-2 text-4xl text-primary">hub</span>
-          <h2 className="text-base font-bold text-on-surface">
-            Consolidar Fechamentos de Vários Caixas
-          </h2>
-          <p className="mt-1 max-w-md text-xs text-on-surface-variant">
-            Junte o fechamento de vários celulares em um só relatório: leia o{' '}
-            <strong>QR Code</strong> presencialmente na entrega do dinheiro, toque nos{' '}
-            <strong>links de WhatsApp</strong> recebidos ou importe arquivos <code>.json</code>.
-          </p>
-        </section>
-      </>
-    );
-  }
 
   const report = buildConsolidatedReport(consolidatedEntries);
   const totalDiff = formatCashDifferenceLabel(report.totalCashDifferenceCents);
@@ -99,6 +116,7 @@ export function ConsolidateTab({
 
   return (
     <>
+      {localPromptBanner}
       {actionsBar}
 
       <div className="grid grid-cols-3 gap-2.5">
@@ -289,7 +307,7 @@ export function ConsolidateTab({
             void shareReportText(`Fechamento Geral - ${config.eventName}`, consolidatedText)
           }
         >
-          Compartilhar Geral no WhatsApp
+          Compartilhar Resumo
         </Button>
 
         <Button
@@ -304,11 +322,11 @@ export function ConsolidateTab({
             )
           }
         >
-          Copiar Resumo Geral
+          Copiar Texto
         </Button>
 
         <Button variant="text" danger icon="delete_sweep" onClick={onClearAll}>
-          Limpar Consolidação
+          Limpar
         </Button>
       </div>
     </>
