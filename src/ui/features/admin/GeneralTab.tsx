@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
+import { useNavigate } from 'react-router';
 import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_METHODS,
@@ -8,7 +9,7 @@ import {
   type PaymentMethod,
 } from '../../../domain/types';
 import { applyM3Theme, processLogoImage } from '../../../infrastructure/theme/m3-theme-manager';
-import { Button, Chip, Dialog, IconButton, Switch, TextField } from '../../primitives';
+import { Button, Chip, IconButton, Switch, TextField } from '../../primitives';
 import { useController } from '../../store/controller-context';
 
 const PAYMENT_ICONS: Record<PaymentMethod, string> = {
@@ -26,10 +27,11 @@ export interface GeneralTabProps {
 
 /**
  * Full-width general configuration tab managing event identity, live M3 theme color
- * and logo previews (automatically reverted if left unsaved), payment toggles, and data reset.
+ * and logo previews (automatically reverted if left unsaved), payment toggles, and event lifecycle link.
  */
 export function GeneralTab({ config, canInstallPwa }: GeneralTabProps) {
   const controller = useController();
+  const navigate = useNavigate();
 
   const [organizationName, setOrganizationName] = useState(config.organizationName);
   const [eventName, setEventName] = useState(config.eventName);
@@ -41,7 +43,6 @@ export function GeneralTab({ config, canInstallPwa }: GeneralTabProps) {
     () => new Set(resolveEnabledPaymentMethods(config)),
   );
   const [error, setError] = useState('');
-  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   // Sync form state when saved config updates (e.g. after save or import)
   useEffect(() => {
@@ -133,7 +134,7 @@ export function GeneralTab({ config, canInstallPwa }: GeneralTabProps) {
   };
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <div className="flex w-full flex-col gap-4 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <TextField
@@ -293,37 +294,30 @@ export function GeneralTab({ config, canInstallPwa }: GeneralTabProps) {
               Instalar App no Aparelho
             </Button>
           ) : null}
-
-          <Button variant="text" danger icon="warning" onClick={() => setResetDialogOpen(true)}>
-            Apagar Todos os Dados
-          </Button>
         </div>
       </div>
 
-      <Dialog
-        open={resetDialogOpen}
-        onClose={() => setResetDialogOpen(false)}
-        headline="Apagar todos os dados?"
-        actions={
-          <>
-            <Button variant="text" onClick={() => setResetDialogOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={async () => {
-                setResetDialogOpen(false);
-                await controller.resetAll();
-              }}
-            >
-              Apagar Tudo
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-on-surface-variant">
-          Isso removerá configurações, produtos e vendas deste aparelho e voltará ao guia inicial.
-        </p>
-      </Dialog>
-    </>
+      <section className="flex w-full flex-col gap-3 rounded-3xl border border-outline-variant/60 bg-surface-container-low p-4 sm:p-5">
+        <div>
+          <h3 className="text-sm font-bold uppercase tracking-wide text-on-surface-variant">
+            Ciclo do Evento
+          </h3>
+          <p className="mt-1 text-xs text-on-surface-variant">
+            Finalizar a festa atual e começar uma nova — você escolhe se quer reaproveitar o
+            cardápio, cadastrar novos produtos ou zerar o aparelho.
+          </p>
+        </div>
+
+        <div className="flex">
+          <Button
+            variant="outlined"
+            icon="event_repeat"
+            onClick={() => void navigate('/app/gestao/encerrar-evento')}
+          >
+            Finalizar Evento e Iniciar Novo
+          </Button>
+        </div>
+      </section>
+    </div>
   );
 }

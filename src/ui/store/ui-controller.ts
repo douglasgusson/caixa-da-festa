@@ -881,6 +881,52 @@ export class UIController {
     return { ok: true };
   }
 
+  async startNewEvent(options: {
+    eventName: string;
+    keepProducts: boolean;
+    resetSoldOut?: boolean;
+  }): Promise<{ ok: boolean; error?: string }> {
+    const trimmedName = options.eventName.trim();
+    if (!trimmedName) {
+      return { ok: false, error: 'Informe o nome do novo evento.' };
+    }
+    if (!this.state.config) {
+      return { ok: false, error: 'Configuração atual não encontrada.' };
+    }
+
+    const nextConfig: AppConfig = {
+      ...this.state.config,
+      eventName: trimmedName,
+    };
+    const nextProducts: Product[] = options.keepProducts
+      ? this.state.products.map((product) => ({
+          ...product,
+          soldOut: options.resetSoldOut === false ? product.soldOut : false,
+        }))
+      : [];
+
+    await this.repository.saveConfig(nextConfig);
+    await this.repository.replaceAllProducts(nextProducts);
+    await this.repository.clearSales();
+    await this.repository.clearSessions();
+    await this.repository.clearConsolidatedClosures();
+
+    this.setState({
+      config: nextConfig,
+      products: nextProducts,
+      sales: [],
+      sessions: [],
+      consolidatedClosures: [],
+      cart: clearCart(),
+      selectedCategory: ALL_CATEGORY,
+      pendingImport: null,
+      pendingClosureImport: null,
+      isMemoryFallback: this.repository.isUsingMemoryFallback(),
+    });
+    this.showToast(`Novo evento "${trimmedName}" iniciado!`, 'success');
+    return { ok: true };
+  }
+
   async resetAll(): Promise<void> {
     await this.repository.resetAllData();
     applyM3Theme('#1e40af', 'light');

@@ -79,7 +79,7 @@ Adotar separação estrita em camadas (`domain`, `infrastructure`, `ui`), inspir
 │   │   │   ├── consolidation/        # ConsolidateTab.tsx, ShareClosureDialog, ScanQrDialog, ImportClosureDialog
 │   │   │   ├── qr/                   # QrScannerDialog.tsx (scanner reutilizável lazy para câmera e imagem)
 │   │   │   ├── volunteers/           # VolunteersView.tsx + VolunteerQrPanel.tsx (/voluntarios guiado)
-│   │   │   └── admin/                # AdminView.tsx, GeneralTab, ProductsTab
+│   │   │   └── admin/                # AdminView.tsx (AdminPinGate + abas), GeneralTab, ProductsTab, EndEventView
 │   │   └── store/
 │   │       ├── ui-controller.ts      # Orquestrador agnóstico de UI <-> Repositório
 │   │       └── controller-context.tsx # Hook React (useSyncExternalStore) para UIController
@@ -271,6 +271,7 @@ export interface IStorageRepository {
   getSessions(): Promise<CashRegisterSession[]>;
   saveSession(session: CashRegisterSession): Promise<void>;
   deleteSession(id: string): Promise<void>;
+  clearSessions(): Promise<void>;
   getConsolidatedClosures(): Promise<ConsolidatedClosureEntry[]>;
   saveConsolidatedClosure(entry: ConsolidatedClosureEntry): Promise<void>;
   deleteConsolidatedClosure(id: string): Promise<void>;
@@ -338,9 +339,9 @@ export interface IStorageRepository {
 - **`features/volunteers/` (`VolunteersView.tsx` & `VolunteerQrPanel.tsx`):**
   - Fluxo isolado acessível direto pelo menu (**Voluntários**, rota `/voluntarios`), sem exigir desbloqueio do PIN de Gestão.
   - Apresenta escolha guiada em etapas (`Voluntário está aqui comigo` → QR Code offline em 2 passos, ou `Enviar pelo WhatsApp` → convite pronto + cópia) além de painel recolhível `Mais opções (backup e receber cardápio)` com backup `.json` (incluindo logo), **Ler QR Code** e importação manual.
-- **`features/admin/` (`AdminView.tsx`):**
-  - Bloqueio por `adminPin` (quando configurado) e abas **Geral | Produtos**.
-  - Lista de produtos com switch rápido de **Esgotado** em 1 toque, cadastro/edição/exclusão de itens, edição da identidade/tema/logo (com preview ao vivo antes de salvar e reversão automática ao sair) e switches para habilitar/desabilitar meios de pagamento (exigindo ao menos 1 ativo).
+- **`features/admin/` (`AdminView.tsx` & `EndEventView.tsx`):**
+  - Bloqueio por `adminPin` (`AdminPinGate`) protegendo todas as sub-rotas de gestão: abas **Geral | Produtos** (`AdminView`) e fluxo isolado **Finalizar Evento e Iniciar Novo** (`/app/gestao/encerrar-evento`).
+  - Lista de produtos com switch rápido de **Esgotado** em 1 toque, cadastro/edição/exclusão de itens, edição da identidade/tema/logo (com preview ao vivo antes de salvar e reversão automática ao sair), switches para habilitar/desabilitar meios de pagamento (exigindo ao menos 1 ativo) e assistente em 2 etapas para encerrar o evento (alertas não bloqueantes de caixa aberto e fiado, resumo/backup opcional e transição mantendo o cardápio, zerando apenas produtos ou apagando tudo no aparelho).
 
 ---
 

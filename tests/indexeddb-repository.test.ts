@@ -170,6 +170,9 @@ describe('IndexedDBRepository', () => {
     await repo.deleteSession('c-open');
     expect((await repo.getSessions()).map((s) => s.id)).toEqual(['c-closed']);
 
+    await repo.clearSessions();
+    expect(await repo.getSessions()).toEqual([]);
+
     await repo.saveConsolidatedClosure(consolidatedEntryA);
     await repo.saveConsolidatedClosure(consolidatedEntryB);
     expect((await repo.getConsolidatedClosures()).map((c) => c.id)).toEqual([
@@ -236,6 +239,9 @@ describe('IndexedDBRepository', () => {
 
     await repo.deleteSession('c-open');
     expect((await repo.getSessions()).map((s) => s.id)).toEqual(['c-closed']);
+
+    await repo.clearSessions();
+    expect(await repo.getSessions()).toEqual([]);
 
     await repo.saveConsolidatedClosure(consolidatedEntryA);
     await repo.saveConsolidatedClosure(consolidatedEntryB);

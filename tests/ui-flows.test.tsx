@@ -431,4 +431,94 @@ describe('React UI critical flows', () => {
     });
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
+
+  it('supports isolated End Event flow: forces open cash, starts new event keeping/resetting products, and resets device', async () => {
+    const { router } = await mountTestApp();
+
+    // 1. Load sample event, open cash, register 1 sale, and mark Pastel as sold out
+    fireEvent.click(await screen.findByText('Quero só testar o aplicativo'));
+    expect(await screen.findByText('Pastel de Carne')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Caixa' }));
+    const openDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(openDialog).getByRole('button', { name: 'R$ 100' }));
+    fireEvent.click(within(openDialog).getByRole('button', { name: 'Abrir Caixa' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Pastel de Carne/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cobrar' }));
+    const payDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(payDialog).getByRole('button', { name: /Confirmar • R\$ 10,00/ }));
+    await waitFor(() => {
+      expect(screen.getByText('Carrinho vazio')).toBeInTheDocument();
+    });
+
+    await router.navigate('/app/gestao/produtos');
+    const switchBtn = await screen.findByRole('switch', {
+      name: 'Marcar Pastel de Carne como esgotado',
+    });
+    fireEvent.click(switchBtn);
+    await waitFor(() => {
+      expect(switchBtn).toHaveAttribute('aria-checked', 'true');
+    });
+
+    // 2. Navigate to Geral -> click "Finalizar Evento e Iniciar Novo" -> isolated /app/gestao/encerrar-evento
+    fireEvent.click(screen.getByRole('link', { name: 'Geral' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Finalizar Evento e Iniciar Novo' }));
+
+    expect(await screen.findByText('Há um caixa aberto neste momento')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/app/gestao/encerrar-evento');
+    expect(screen.getByRole('button', { name: 'Ir fechar o caixa' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Produtos' })).not.toBeInTheDocument();
+
+    // 3. Force continuation -> step 2 -> keep products and start "Festa do Padroeiro 2027"
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar para novo evento' }));
+    expect(
+      screen.getByRole('radio', { name: /Novo evento com o mesmo cardápio/ }),
+    ).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText(/incluindo o caixa aberto agora/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Nome do novo evento'), {
+      target: { value: 'Festa do Padroeiro 2027' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar e Iniciar Novo Evento' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app');
+    });
+    expect(await screen.findByText('Festa do Padroeiro 2027')).toBeInTheDocument();
+    expect(screen.getByText('Caixa fechado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pastel de Carne/ })).not.toBeDisabled();
+
+    await router.navigate('/app/vendas');
+    expect(await screen.findByText('0 vendas')).toBeInTheDocument();
+
+    // 4. Fresh products option wipes products and lands on /app/gestao/produtos
+    await router.navigate('/app/gestao/encerrar-evento');
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar para novo evento' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Novo evento com cardápio do zero/ }));
+    fireEvent.change(screen.getByLabelText('Nome do novo evento'), {
+      target: { value: 'Quermesse Nova' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar e Cadastrar Produtos' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/gestao/produtos');
+    });
+    expect(await screen.findByRole('link', { name: 'Produtos' })).toBeInTheDocument();
+    expect(screen.queryByText('Pastel de Carne')).not.toBeInTheDocument();
+
+    // 5. Full reset option clears everything and returns to /app/onboarding
+    await router.navigate('/app/gestao/encerrar-evento');
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar para novo evento' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Zerar aparelho completamente/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zerar Aparelho Completamente' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/onboarding');
+    });
+    expect(await screen.findByText('Sou voluntário — vou ajudar na festa')).toBeInTheDocument();
+  });
 });
